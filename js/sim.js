@@ -1,0 +1,506 @@
+/* Simuleringen: materialet är en bild i (Z, radie) där verktyget suddar ut
+ * det det skär. Snabbgång genom material eller in i chucken = krock. */
+(function (root) {
+  'use strict';
+
+  const BIG = 2000;
+
+  class Sim {
+    constructor(canvas, hooks) {
+      this.cv = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.hooks = hooks || {};
+      this.speed = 4;
+      this.view = 'side';
+      this.zoom = 1;
+      this.pan = { x: 0, y: 0 };
+      this.single = false;
+      this.running = false;
+      this._raf = null;
+      this._last = 0;
+    }
+
+    load(prog, tools) {
+      this.prog = prog;
+      this.H = prog.header;
+      this.toolMap = {};
+      tools.forEach(t => { this.toolMap[t.name] = t; });
+      const r = root.ST_CYCLES.buildPath(prog, tools);
+      this.moves = r.moves;
+      this.warnings = r.warnings;
+      this.startPos = r.start;
+      this.totalTime = r.total;
+      this.reset();
+    }
+
+    reset() {
+      this.stop();
+      const H = this.H;
+      this.zMin = Math.min(H.ZA - H.ZI, H.ZB - 30) - 5;
+      this.zMax = H.ZA + 6;
+      this.rMax = H.XA / 2 + 6;
+      const zr = this.zMax - this.zMin;
+      this.k = Math.max(2, Math.min(14, 2600 / zr, 1400 / this.rMax));
+      const W = Math.ceil(zr * this.k), Hh = Math.ceil(this.rMax * this.k);
+      this.bm = document.createElement('canvas');
+      this.bm.width = W; this.bm.height = Hh;
+      this.bc = this.bm.getContext('2d', { willReadFrequently: true });
+      const c = this.bc;
+      const rIn = H.amne === 'ror' ? H.XI / 2 : 0;
+      const z1 = H.ZA - H.ZI, z2 = H.ZA;
+      c.fillStyle = '#a3adbb';
+      c.fillRect(this.bx(z1), this.by(H.XA / 2), (z2 - z1) * this.k, (H.XA / 2 - rIn) * this.k);
+      c.save();
+      c.beginPath();
+      c.rect(this.bx(z1), this.by(H.XA / 2), (z2 - z1) * this.k, (H.XA / 2 - rIn) * this.k);
+      c.clip();
+      c.strokeStyle = '#7d899c';
+      c.lineWidth = 1;
+      for (let i = -Hh; i < W; i += 7) { c.beginPath(); c.moveTo(i, Hh); c.lineTo(i + Hh, 0); c.stroke(); }
+      c.restore();
+
+      this.i = 0;
+      this.segT = 0;
+      this.time = 0;
+      this.pos = { x: this.startPos.x, z: this.startPos.z };
+      this.trace = [];
+      this.alarm = null;
+      this.done = !this.moves.length;
+      this.blockNow = -1;
+      this.partedZ = null;
+      this.partImg = null;
+      this.fit();
+      this.draw();
+      this.emit();
+    }
+
+    // bild-koordinater
+    bx(z) { return (z - this.zMin) * this.k; }
+    by(r) { return (this.rMax - r) * this.k; }
+
+    fit() {
+      const H = this.H;
+      const W = this.cv.width, Hc = this.cv.height;
+      const zLo = Math.max(this.zMin, H.ZB - 22), zHi = H.ZA + (this.partImg ? 20 : 12);
+      const rHi = H.XA / 2 + 10;
+      if (this.view === 'half') {
+        this.sc = Math.min(W / (zHi - zLo), (Hc * 0.85) / rHi) * 0.94 * this.zoom;
+        this.oy = Hc * 0.9 + this.pan.y;
+      } else {
+        this.sc = Math.min(W / (zHi - zLo), Hc / (2 * rHi)) * 0.94 * this.zoom;
+        this.oy = Hc / 2 + this.pan.y;
+      }
+      this.ox = W / 2 - ((zLo + zHi) / 2) * this.sc + this.pan.x;
+    }
+    sx(z) { return this.ox + z * this.sc; }
+    sy(r) { return this.oy - r * this.sc; }
+
+    // ------------------------------------------------------------ körning
+    start() {
+      if (this.done || this.alarm) return;
+      this.running = true;
+      this._last = performance.now();
+      const loop = (now) => {
+        if (!this.running) return;
+        const dt = Math.min(0.1, (now - this._last) / 1000);
+        this._last = now;
+        this.step(dt * this.speed);
+        this.draw();
+        this.emit();
+        if (this.running) this._raf = requestAnimationFrame(loop);
+      };
+      this._raf = requestAnimationFrame(loop);
+      this.emit();
+    }
+    stop() {
+      this.running = false;
+      if (this._raf) cancelAnimationFrame(this._raf);
+      this._raf = null;
+    }
+    toggle() { if (this.running) this.stop(); else this.start(); this.emit(); this.draw(); }
+
+    runToEnd() { // för prov: kör allt utan animation
+      let guard = 0;
+      while (!this.done && !this.alarm && guard++ < 1e6) this.step(5);
+      this.draw(); this.emit();
+    }
+
+    step(simDt) {
+      while (simDt > 0 && !this.done && !this.alarm) {
+        const mv = this.moves[this.i];
+        if (this.blockNow !== mv.block) {
+          const was = this.blockNow;
+          this.blockNow = mv.block;
+          if (this.single && was !== -1 && this.segT === 0) { this.stop(); return; }
+        }
+        const remain = mv.dur - this.segT;
+        const use = Math.min(simDt, remain);
+        this.advance(mv, use);
+        simDt -= use;
+        if (this.alarm) { this.stop(); break; }
+        if (this.segT >= mv.dur - 1e-9) {
+          this.finishMove(mv);
+          this.trace.push({ z0: mv.z0, r0: mv.x0 / 2, z1: mv.z, r1: mv.x / 2, rapid: mv.rapid });
+          this.i++;
+          this.segT = 0;
+          if (this.i >= this.moves.length) { this.done = true; this.stop(); this.hooks.onDone && this.hooks.onDone(); }
+        }
+      }
+    }
+
+    advance(mv, dt) {
+      const L = mv.len || 0;
+      const f0 = mv.dur ? this.segT / mv.dur : 1;
+      this.segT += dt;
+      const f1 = mv.dur ? Math.min(1, this.segT / mv.dur) : 1;
+      this.time += dt;
+      const steps = Math.max(1, Math.ceil(((f1 - f0) * L) / 0.1));
+      const t = this.toolMap[mv.tool];
+      for (let s = 1; s <= steps; s++) {
+        const f = f0 + ((f1 - f0) * s) / steps;
+        const x = mv.x0 + (mv.x - mv.x0) * f;
+        const z = mv.z0 + (mv.z - mv.z0) * f;
+        const zPrev = mv.z0 + (mv.z - mv.z0) * (f0 + ((f1 - f0) * (s - 1)) / steps);
+        this.pos = { x, z };
+        if (!t || mv.exit) continue;
+        if (this.hitChuck(x / 2, z, t)) {
+          this.alarm = `KROCK: ${t.name} kör in i chuckbackarna (N${5 * (mv.block + 2)}).`;
+          return;
+        }
+        if (mv.rapid) {
+          if (this.inMaterial(x / 2, z, t)) {
+            this.alarm = `KROCK: snabbgång genom material med ${t.name} (N${5 * (mv.block + 2)}). Snabbgång får aldrig gå genom ämnet.`;
+            return;
+          }
+        } else {
+          this.cut(x / 2, z, zPrev, t, mv);
+        }
+      }
+    }
+
+    finishMove(mv) {
+      if (mv.partoff != null) {
+        const t = this.toolMap[mv.tool];
+        const H = this.H;
+        const rIn = H.amne === 'ror' ? H.XI / 2 : 0;
+        // rensa även invändigt borrade hål: ligger ett hål där räcker det att nå hålkanten
+        const holeR = this.holeRadiusAt(mv.partoff - (t && t.bredd ? t.bredd / 2 : 1.5));
+        if (mv.x / 2 <= Math.max(rIn, holeR) + 0.01) {
+          const c = this.bc;
+          // spara den avstuckna detaljen så den kan visas bredvid
+          const x0 = Math.max(0, Math.floor(this.bx(mv.partoff)));
+          const w = this.bm.width - x0;
+          if (w > 0) {
+            const pc = document.createElement('canvas'); pc.width = w; pc.height = this.bm.height;
+            pc.getContext('2d').drawImage(this.bm, x0, 0, w, this.bm.height, 0, 0, w, this.bm.height);
+            this.partImg = { cv: pc, z: this.zMin + x0 / this.k };
+          }
+          c.save(); c.globalCompositeOperation = 'destination-out';
+          c.fillRect(this.bx(mv.partoff), 0, BIG * this.k, this.bm.height);
+          c.restore();
+          this.partedZ = mv.partoff;
+        }
+      }
+    }
+
+    holeRadiusAt(z) {
+      const px = Math.round(this.bx(z));
+      if (px < 0 || px >= this.bm.width) return 0;
+      const col = this.bc.getImageData(px, 0, 1, this.bm.height).data;
+      // nedifrån (axeln) och upp: första materialpixeln
+      for (let j = this.bm.height - 1; j >= 0; j--) {
+        if (col[j * 4 + 3] > 128) return this.rMax - j / this.k;
+      }
+      return this.rMax;
+    }
+
+    alphaAt(r, z) {
+      const px = Math.round(this.bx(z)), py = Math.round(this.by(r));
+      if (px < 0 || py < 0 || px >= this.bm.width || py >= this.bm.height) return 0;
+      return this.bc.getImageData(px, py, 1, 1).data[3];
+    }
+
+    inMaterial(r, z, t) {
+      const e = 0.15;
+      let pr = r, pz = z + e;
+      if (t.typ === 'ytter' || t.typ === 'stick' || (t.typ === 'ganga' && t.sida !== 'inv')) pr = r + e;
+      else if (t.typ === 'inv' || (t.typ === 'ganga' && t.sida === 'inv')) pr = r - e;
+      else pr = 0.2;
+      if (t.typ === 'borr' || t.typ === 'tapp') {
+        return this.alphaAt(0.2, pz) > 200 || this.alphaAt((t.diam || 10) / 2 - 0.3, pz + 0.5) > 200;
+      }
+      return this.alphaAt(Math.max(0, pr), pz) > 200;
+    }
+
+    hitChuck(r, z, t) {
+      const H = this.H;
+      if (z > H.ZB) return false;
+      const jawIn = H.XA / 2, jawOut = H.XA / 2 + 18;
+      if (t.typ === 'borr' || t.typ === 'tapp') return false;
+      return r > jawIn - 0.01 && r < jawOut && z > H.ZB - 25;
+    }
+
+    cut(r, z, zPrev, t, mv) {
+      const c = this.bc, k = this.k;
+      c.save();
+      c.globalCompositeOperation = 'destination-out';
+      c.fillStyle = '#000';
+      c.beginPath();
+      const rect = (za, ra, zb, rb) => {
+        const z1 = Math.min(za, zb), z2 = Math.max(za, zb), r1 = Math.min(ra, rb), r2 = Math.max(ra, rb);
+        c.rect(this.bx(z1), this.by(r2), (z2 - z1) * k, (r2 - r1) * k);
+      };
+      const circ = (zc, rc, rad) => { c.moveTo(this.bx(zc) + rad * k, this.by(rc)); c.arc(this.bx(zc), this.by(rc), rad * k, 0, Math.PI * 2); };
+      switch (t.typ) {
+        case 'ytter': {
+          const rn = Math.max(t.r || 0.4, 0.05);
+          const zc = z + rn, rc = r + rn;
+          circ(zc, rc, rn); rect(zc - rn, rc, zc + rn, BIG); rect(zc, rc - rn, BIG, rc + rn);
+          break;
+        }
+        case 'inv': {
+          const rn = Math.max(t.r || 0.4, 0.05);
+          const zc = z + rn, rc = r - rn;
+          circ(zc, rc, rn); rect(zc - rn, 0, zc + rn, rc); rect(zc, rc - rn, BIG, rc + rn);
+          break;
+        }
+        case 'stick': {
+          const w = t.bredd || 3;
+          if (mv.sida === 'inv') rect(z - w / 2, 0, z + w / 2, r);
+          else rect(z - w / 2, r, z + w / 2, BIG);
+          break;
+        }
+        case 'ganga': {
+          if (!mv.thread) break;
+          const th = mv.thread, P = th.P;
+          const h = 20, tn = Math.tan(Math.PI / 6);
+          const zA = Math.max(z, zPrev), zB = Math.min(z, zPrev);
+          const j0 = Math.ceil((th.zref - zA) / P - 1e-9), j1 = Math.floor((th.zref - zB) / P + 1e-9);
+          for (let j = j0; j <= j1; j++) {
+            const zj = th.zref - j * P;
+            const sgn = th.sida === 'inv' ? -1 : 1;
+            c.moveTo(this.bx(zj), this.by(r));
+            c.lineTo(this.bx(zj - h * tn), this.by(r + sgn * h));
+            c.lineTo(this.bx(zj + h * tn), this.by(r + sgn * h));
+            c.closePath();
+          }
+          break;
+        }
+        case 'tapp': {
+          const P = (mv.tap && mv.tap.P) || t.stigning || 1.5;
+          const rMaj = (t.diam || 10) / 2, rMin = rMaj - 0.5413 * P;
+          rect(z, 0, BIG, rMin);
+          if (mv.tap) {
+            const zA = Math.max(z, zPrev), zB = Math.min(z, zPrev);
+            const tn = Math.tan(Math.PI / 6), h = 20;
+            const j0 = Math.ceil((mv.tap.zref - zA) / P - 1e-9), j1 = Math.floor((mv.tap.zref - zB) / P + 1e-9);
+            for (let j = j0; j <= j1; j++) {
+              const zj = mv.tap.zref - j * P;
+              c.moveTo(this.bx(zj), this.by(rMaj));
+              c.lineTo(this.bx(zj - h * tn), this.by(rMaj - h));
+              c.lineTo(this.bx(zj + h * tn), this.by(rMaj - h));
+              c.closePath();
+            }
+          }
+          break;
+        }
+        case 'borr': default: {
+          const R = (t.diam || 10) / 2;
+          const ang = t.spets || 118;
+          const dz = ang >= 179 ? 0 : R / Math.tan((ang / 2) * Math.PI / 180);
+          c.moveTo(this.bx(z), this.by(0));
+          c.lineTo(this.bx(z + dz), this.by(R));
+          c.lineTo(this.bx(BIG), this.by(R));
+          c.lineTo(this.bx(BIG), this.by(0));
+          c.closePath();
+          break;
+        }
+      }
+      c.fill();
+      c.restore();
+    }
+
+    // ------------------------------------------------------------ ritning
+    draw() {
+      const c = this.ctx, W = this.cv.width, Hc = this.cv.height, H = this.H;
+      this.fit();
+      c.fillStyle = '#eef3f8';
+      c.fillRect(0, 0, W, Hc);
+      // rutnät
+      c.strokeStyle = '#dde5ee'; c.lineWidth = 1;
+      for (let x = 0; x < W; x += 12) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, Hc); c.stroke(); }
+
+      if (this.view === 'front') { this.drawFront(); return; }
+
+      const half = this.view === 'half';
+      // chuck
+      const jawIn = H.XA / 2, jawOut = H.XA / 2 + 18;
+      c.fillStyle = '#2c3aa8';
+      const jaw = (sgn) => {
+        const y1 = this.sy(sgn * jawIn), y2 = this.sy(sgn * jawOut);
+        c.fillRect(this.sx(H.ZB - 25), Math.min(y1, y2), 25 * this.sc, Math.abs(y2 - y1));
+        const y3 = this.sy(sgn * (jawOut)), y4 = this.sy(sgn * (jawOut + 14));
+        c.fillRect(this.sx(H.ZB - 60), Math.min(y3, y4), 47 * this.sc, Math.abs(y4 - y3));
+      };
+      jaw(1); if (!half) jaw(-1);
+
+      // material
+      const dx = this.sx(this.zMin), dy = this.sy(this.rMax);
+      const dw = (this.zMax - this.zMin) * this.sc, dh = this.rMax * this.sc;
+      c.imageSmoothingEnabled = true;
+      c.drawImage(this.bm, dx, dy, dw, dh);
+      if (!half) {
+        c.save(); c.translate(0, 2 * this.oy); c.scale(1, -1);
+        c.drawImage(this.bm, dx, dy, dw, dh);
+        c.restore();
+      }
+      // avstucken detalj, förskjuten åt höger
+      if (this.partImg) {
+        const off = 14;
+        const pw = this.partImg.cv.width / this.k * this.sc;
+        const px = this.sx(this.partImg.z + off);
+        c.globalAlpha = 0.95;
+        c.drawImage(this.partImg.cv, px, dy, pw, dh);
+        if (!half) { c.save(); c.translate(0, 2 * this.oy); c.scale(1, -1); c.drawImage(this.partImg.cv, px, dy, pw, dh); c.restore(); }
+        c.globalAlpha = 1;
+        c.fillStyle = '#123'; c.font = 'bold 12px Arial';
+        c.fillText('Avstucken detalj', px, this.sy(H.XA / 2) - 8);
+      }
+      // centrumlinje
+      c.strokeStyle = '#555'; c.setLineDash([14, 4, 3, 4]); c.lineWidth = 1;
+      c.beginPath(); c.moveTo(0, this.oy); c.lineTo(W, this.oy); c.stroke();
+      c.setLineDash([]);
+      // nollpunkt
+      c.strokeStyle = '#333';
+      c.beginPath(); c.moveTo(this.sx(0), this.oy - 8); c.lineTo(this.sx(0), this.oy + 8); c.stroke();
+      c.fillStyle = '#333'; c.font = '11px monospace'; c.fillText('W', this.sx(0) + 3, this.oy + 14);
+
+      // spår
+      const seg = (s) => {
+        c.strokeStyle = s.rapid ? '#e0262a' : '#119c3c';
+        c.setLineDash(s.rapid ? [5, 4] : []);
+        c.lineWidth = s.rapid ? 1 : 1.3;
+        c.beginPath(); c.moveTo(this.sx(s.z0), this.sy(s.r0)); c.lineTo(this.sx(s.z1), this.sy(s.r1)); c.stroke();
+      };
+      c.globalAlpha = this.partImg && this.done ? 0.18 : 1;
+      this.trace.forEach(seg);
+      c.globalAlpha = 1;
+      if (!this.done && this.moves[this.i] && this.segT > 0) {
+        const mv = this.moves[this.i];
+        seg({ z0: mv.z0, r0: mv.x0 / 2, z1: this.pos.z, r1: this.pos.x / 2, rapid: mv.rapid });
+      }
+      c.setLineDash([]);
+
+      // verktyg
+      const mv = this.moves[Math.min(this.i, this.moves.length - 1)];
+      const t = mv && this.toolMap[mv.tool];
+      if (t) this.drawTool(t, this.pos.x / 2, this.pos.z);
+
+      if (this.alarm) {
+        c.fillStyle = 'rgba(220,30,30,.12)'; c.fillRect(0, 0, W, Hc);
+        c.strokeStyle = '#d21'; c.lineWidth = 3;
+        const px = this.sx(this.pos.z), py = this.sy(this.pos.x / 2);
+        c.beginPath(); c.arc(px, py, 14, 0, Math.PI * 2); c.stroke();
+      }
+    }
+
+    drawTool(t, r, z) {
+      const c = this.ctx;
+      const P = (pts, fill, stroke) => {
+        c.beginPath();
+        pts.forEach((p, i) => { const X = this.sx(z + p[0]), Y = this.sy(r + p[1]); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
+        c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = stroke || '#222'; c.lineWidth = 1; c.stroke();
+      };
+      switch (t.typ) {
+        case 'ytter': {
+          const pl = t.platt || 55;
+          const a = Math.min(9, 4 + pl / 12);
+          P([[3, 5], [18, 5], [18, 45], [3, 45]], '#8f99a6');
+          P([[0, 0], [a, 1.2], [a + 2, a + 2], [1.2, a]], '#f2c230');
+          break;
+        }
+        case 'inv': {
+          const bar = Math.max(2, Math.min((t.minhal || 16) * 0.32, 9));
+          P([[3, -bar - 1], [90, -bar - 1], [90, -1], [3, -1]], '#8f99a6');
+          P([[0, 0], [6, -1.2], [8, -7], [1.2, -6]], '#f2c230');
+          break;
+        }
+        case 'stick': {
+          const w = t.bredd || 3;
+          P([[-w / 2, 0], [w / 2, 0], [w / 2, 26], [-w / 2, 26]], '#f2c230');
+          P([[-w / 2 - 1, 20], [w / 2 + 8, 20], [w / 2 + 8, 55], [-w / 2 - 1, 55]], '#8f99a6');
+          break;
+        }
+        case 'ganga': {
+          const s = t.sida === 'inv' ? -1 : 1;
+          if (s > 0) P([[-3, 6], [8, 6], [8, 45], [-3, 45]], '#8f99a6');
+          else P([[2, -7], [90, -7], [90, -2], [2, -2]], '#8f99a6');
+          P([[0, 0], [-2.5, s * 4.3], [2.5, s * 4.3]], '#f2c230');
+          break;
+        }
+        default: { // borr/tapp, ritas över hela diametern
+          const R = (t.diam || 10) / 2;
+          const ang = t.spets || 118;
+          const dz = ang >= 179 ? 0 : R / Math.tan((ang / 2) * Math.PI / 180);
+          const len = Math.max(60, R * 4);
+          const fill = t.typ === 'tapp' ? '#c9b070' : '#b8c0cc';
+          c.beginPath();
+          c.moveTo(this.sx(z), this.sy(0));
+          c.lineTo(this.sx(z + dz), this.sy(R)); c.lineTo(this.sx(z + len), this.sy(R));
+          c.lineTo(this.sx(z + len), this.sy(-R)); c.lineTo(this.sx(z + dz), this.sy(-R));
+          c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = '#222'; c.stroke();
+          c.strokeStyle = '#6b7380';
+          for (let q = 4; q < len; q += 6) { c.beginPath(); c.moveTo(this.sx(z + dz + q), this.sy(R)); c.lineTo(this.sx(z + dz + q + 4), this.sy(-R)); c.stroke(); }
+        }
+      }
+    }
+
+    drawFront() {
+      const c = this.ctx, W = this.cv.width, Hc = this.cv.height, H = this.H;
+      const z = Math.min(this.pos.z, H.ZA - 0.2);
+      const px = Math.round(this.bx(z));
+      let rOut = 0, rIn = 0;
+      if (px >= 0 && px < this.bm.width) {
+        const col = this.bc.getImageData(px, 0, 1, this.bm.height).data;
+        let top = -1, bot = -1;
+        for (let j = 0; j < this.bm.height; j++) if (col[j * 4 + 3] > 128) { if (top < 0) top = j; bot = j; }
+        if (top >= 0) { rOut = this.rMax - top / this.k; rIn = Math.max(0, this.rMax - (bot + 1) / this.k); }
+      }
+      const sc = Math.min(W, Hc) / (H.XA + 30) * this.zoom;
+      const cx = W / 2, cy = Hc / 2;
+      c.fillStyle = '#2c3aa8';
+      for (let a = 0; a < 3; a++) {
+        c.save(); c.translate(cx, cy); c.rotate(a * 2 * Math.PI / 3 - Math.PI / 2);
+        c.fillRect(-6 * sc, -(H.XA / 2 + 16) * sc, 12 * sc, 16 * sc);
+        c.restore();
+      }
+      c.fillStyle = '#a3adbb';
+      c.beginPath(); c.arc(cx, cy, rOut * sc, 0, Math.PI * 2); c.fill();
+      if (rIn > 0.05) { c.fillStyle = '#eef3f8'; c.beginPath(); c.arc(cx, cy, rIn * sc, 0, Math.PI * 2); c.fill(); }
+      c.strokeStyle = '#555'; c.setLineDash([10, 3, 2, 3]);
+      c.beginPath(); c.moveTo(cx - (H.XA / 2 + 20) * sc, cy); c.lineTo(cx + (H.XA / 2 + 20) * sc, cy); c.stroke();
+      c.beginPath(); c.moveTo(cx, cy - (H.XA / 2 + 20) * sc); c.lineTo(cx, cy + (H.XA / 2 + 20) * sc); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#123'; c.font = '13px monospace';
+      c.fillText(`Snitt vid Z ${z.toFixed(3)}:  Ø${(2 * rOut).toFixed(2)}${rIn > 0.05 ? '  hål Ø' + (2 * rIn).toFixed(2) : ''}`, 10, 20);
+      c.fillStyle = '#f2c230';
+      c.beginPath(); c.arc(cx, cy - (this.pos.x / 2) * sc, 4, 0, Math.PI * 2); c.fill();
+    }
+
+    status() {
+      const mv = this.moves[Math.min(this.i, this.moves.length - 1)];
+      return {
+        x: this.pos.x, z: this.pos.z,
+        label: this.done ? 'Programslut' : (mv ? (mv.rapid ? 'Snabbgång' : mv.label || '') : ''),
+        tool: mv ? mv.tool : '',
+        block: mv ? mv.block : -1,
+        time: this.time, total: this.totalTime,
+        running: this.running, done: this.done, alarm: this.alarm,
+        speed: this.speed, single: this.single,
+      };
+    }
+    emit() { this.hooks.onUpdate && this.hooks.onUpdate(this.status()); }
+  }
+
+  root.ST_Sim = Sim;
+})(typeof window !== 'undefined' ? window : globalThis);

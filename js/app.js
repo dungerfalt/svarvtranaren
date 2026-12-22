@@ -1,0 +1,893 @@
+/* Svarvtränaren: skärmarna, softkeys och sparning. */
+(function () {
+  'use strict';
+  const C = window.ST_CYCLES;
+  const D = window.ST_DATA;
+  const $ = (s) => document.querySelector(s);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const f3 = (v) => (v == null || isNaN(v) ? '' : Number(v).toFixed(3));
+  const gNum = (g) => ({ G54: 1, G55: 2, G56: 3, G57: 4 }[g] || 1);
+  const parseNum = (s) => { const v = parseFloat(String(s).replace(',', '.').trim()); return isNaN(v) ? null : v; };
+
+  // ------------------------------------------------------------ lagring
+  const LS = 'svarvtranaren_v1';
+  let DB;
+  try { DB = JSON.parse(localStorage.getItem(LS)); } catch (e) { DB = null; }
+  if (!DB || !DB.programs) {
+    DB = {
+      programs: clone(D.EXEMPEL), tools: clone(D.TOOLS),
+      offsets: { G54: { X: 0, Z: 71.812 }, G55: { X: 0, Z: 0 }, G56: { X: 0, Z: 0 }, G57: { X: 0, Z: 0 } },
+      current: 'ECCENTRIC_R200_D35',
+      mach: { x: 63.701, z: 76.2, tool: 'FINSKAR_UTV', S: 200, sp: 'M5', faceZ: 70.458, inc: 0.1, zG: 'G54', z0: 0 },
+    };
+  }
+  function save() {
+    try { localStorage.setItem(LS, JSON.stringify(DB)); return true; } catch (e) {
+      setAlarm('Kunde inte spara: minnet i webbläsaren är fullt (för stor ritningsbild?).');
+      return false;
+    }
+  }
+  const prog = () => DB.programs[DB.current] || DB.programs[Object.keys(DB.programs)[0]];
+
+  // ------------------------------------------------------------ läge
+  const S = {
+    area: 'program', view: 'list', menu: null, menuSelect: false,
+    sel: 0, form: null, fieldK: null, toolSel: 0, pmSel: 0, tlSel: 0,
+    tview: 'list', mview: 'manual', clip: null, dialog: null,
+    msg: '', alarm: '', simSub: false, confirmDel: false,
+  };
+  let sim = null;
+
+  function setMsg(m) { S.msg = m || ''; $('#sInfo').textContent = S.msg; }
+  function setAlarm(a) { S.alarm = a || ''; const el = $('#sAlarm'); el.textContent = S.alarm; el.className = ''; }
+
+  // ------------------------------------------------------------ softkeys
+  const bottomEl = $('#sBottom'), rightEl = $('#sRight');
+  let BK = [], RK = [];
+  function keys(bottom, right) {
+    BK = (bottom || []).concat(Array(8).fill(null)).slice(0, 8);
+    RK = (right || []).concat(Array(8).fill(null)).slice(0, 8);
+    const mk = (k, i, side) => {
+      if (!k || !k.t) return `<button class="sk empty" data-side="${side}" data-i="${i}"></button>`;
+      return `<button class="sk ${k.cls || ''} ${k.on ? 'on' : ''}" data-side="${side}" data-i="${i}">${esc(k.t)}</button>`;
+    };
+    bottomEl.innerHTML = BK.map((k, i) => mk(k, i, 'b')).join('');
+    rightEl.innerHTML = RK.map((k, i) => mk(k, i, 'r')).join('');
+  }
+  function press(side, i) {
+    const k = side === 'b' ? BK[i] : RK[i];
+    if (k && k.a) { k.a(); }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.sk');
+    if (b) { press(b.dataset.side, +b.dataset.i); return; }
+    const p = e.target.closest('.pk');
+    if (p && p.dataset.side) { press(p.dataset.side, +p.dataset.i); }
+  });
+
+  // fysiska knappar runt skärmen
+  $('#rkeys').innerHTML = Array.from({ length: 8 }, (_, i) => `<button class="pk" data-side="r" data-i="${i}" aria-label="Höger softkey ${i + 1}"></button>`).join('');
+  $('#bkeys').innerHTML = `<button class="pk nav" id="kRecall" title="Tillbaka">^</button>` +
+    Array.from({ length: 8 }, (_, i) => `<button class="pk" data-side="b" data-i="${i}" aria-label="Nedre softkey ${i + 1}"></button>`).join('') +
+    `<button class="pk nav" title="Fler">&gt;</button><button class="pk menu" id="kMenu">MENU<br>SELECT</button>`;
+  $('#kRecall').addEventListener('click', recall);
+  $('#kMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
+  document.querySelectorAll('#lkeys .hk').forEach((b) => b.addEventListener('click', () => {
+    const a = b.dataset.area;
+    if (a === 'ritning') return toggleRitning();
+    goArea(a);
+  }));
+
+  function goArea(a) {
+    stopSim();
+    S.menuSelect = false; S.menu = null; S.dialog = null; S.confirmDel = false;
+    setAlarm('');
+    if (a === 'program') { S.area = 'program'; S.view = 'list'; S.form = null; }
+    else if (a === 'machine') { S.area = 'machine'; S.mview = 'manual'; }
+    else if (a === 'tools') { S.area = 'tools'; S.tview = 'list'; }
+    else if (a === 'pm') { S.area = 'pm'; S.pmSel = Math.max(0, Object.keys(DB.programs).indexOf(DB.current)); }
+    else if (a === 'help') { S.area = 'help'; }
+    setMsg('');
+    render();
+  }
+
+  function recall() {
+    if (S.menuSelect) { S.menuSelect = false; return render(); }
+    if (S.dialog) { S.dialog = null; return render(); }
+    if (S.area === 'program') {
+      if (S.view === 'toolpick') { S.view = 'form'; return render(); }
+      if (S.view === 'form') return formCancel();
+      if (S.view === 'sim') { if (S.simSub) { S.simSub = false; return render(); } return simEnd(); }
+      if (S.menu) { S.menu = null; return render(); }
+    }
+    if (S.area === 'machine' && S.mview !== 'manual') { S.mview = 'manual'; return render(); }
+    if (S.area === 'tools' && S.tview !== 'list') { S.tview = 'list'; return render(); }
+  }
+
+  // ------------------------------------------------------------ ikoner
+  function icon(b) {
+    const s = (inner) => `<svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="#1d3d6b" stroke-width="1.6">${inner}</svg>`;
+    if (!b) return s('<text x="5" y="15" font-size="13" fill="#1d3d6b" stroke="none" font-weight="bold">P</text>');
+    switch (b.cyc) {
+      case 'sv1': case 'sv2':
+        return b.lage === 'plan' ? s('<path d="M3 3h6v14H3"/><path d="M14 2v16" stroke="#c33"/>')
+          : (b.sida === 'inv' ? s('<path d="M2 4h18M2 16h18"/><path d="M2 8h10v4H2" stroke="#c33"/>')
+            : s('<path d="M2 17h18M2 13h8l2-3h8" /><path d="M2 9h18" stroke="#c33" stroke-dasharray="2 2"/>'));
+      case 'spar': return s('<path d="M2 6h7v8h4V6h7"/>');
+      case 'gang': return s('<path d="M2 6l2 4 2-4 2 4 2-4 2 4 2-4 2 4 2-4"/><path d="M2 15h18"/>');
+      case 'avst': return s('<path d="M2 5h18M2 15h18"/><path d="M11 1v18" stroke="#c33"/>');
+      case 'borr': case 'gcent': return s('<path d="M2 10h12l5-3v6l-5-3"/><path d="M4 7h9M4 13h9"/>');
+      case 'verktyg': return s('<path d="M3 17l8-8 3 3-8 8z"/><path d="M12 8l5-5 2 2-5 5"/>');
+      case 'rak': return s('<path d="M3 16L19 4"/>');
+      default: return s('');
+    }
+  }
+
+  // ------------------------------------------------------------ program: lista
+  const PROG_BOTTOM = () => [
+    { t: 'Rak\nCirkel', on: S.menu === 'rak', a: () => setMenu('rak') },
+    { t: 'Borra', on: S.menu === 'borra', a: () => setMenu('borra') },
+    { t: 'Svarva', on: S.menu === 'svarva', a: () => setMenu('svarva') },
+    { t: 'Kontur\nsvarvn', on: S.menu === 'kontur', a: () => setMenu('kontur') },
+    null,
+    { t: 'Diver-\nse', on: S.menu === 'diverse', a: () => setMenu('diverse') },
+    { t: 'Simula\ntion', on: S.view === 'sim', a: () => openSim() },
+    { t: 'Bear-\nbeta', on: S.menu === 'bearbeta', a: () => setMenu('bearbeta') },
+  ];
+
+  function setMenu(m) {
+    if (S.view === 'form' || S.view === 'toolpick') { setMsg('Tryck Anta eller Avbrott först.'); return; }
+    if (S.view === 'sim') { stopSim(); S.view = 'list'; S.simSub = false; }
+    S.menu = S.menu === m ? null : m;
+    if (m === 'kontur' && S.menu) setMsg('Konturprogrammering (fri kontur med linjer och bågar) kommer i en senare version av tränaren.');
+    else setMsg('');
+    render();
+  }
+
+  function newCycle(cyc) {
+    const p = prog();
+    const b = C.newBlock(cyc);
+    // ta verktyg/data från närmaste likadana steg ovanför
+    const insertAt = Math.min(S.sel, p.blocks.length); // S.sel 0 = huvudet -> efter huvudet
+    S.form = { block: b, isNew: true, index: insertAt, orig: null };
+    S.view = 'form'; S.menu = null; S.fieldK = null;
+    setMsg(`Nytt steg: ${C.CYCLES[cyc].name}. Fyll i fälten och tryck Anta.`);
+    render();
+  }
+  const notYet = (what) => () => setMsg(`${what} finns inte i tränaren än. Det kommer i en senare version.`);
+
+  function menuRight() {
+    switch (S.menu) {
+      case 'rak': return [
+        { t: 'Verktyg', a: () => newCycle('verktyg') }, { t: 'Rak', a: () => newCycle('rak') },
+        { t: 'Cirkel\nmittp.', a: notYet('Cirkel med mittpunkt') }, { t: 'Cirkel\nradie', a: notYet('Cirkel med radie') },
+        { t: 'Polär', a: notYet('Polära koordinater') }, { t: 'Kör till/\nKör från', a: notYet('Kör till/Kör från') }];
+      case 'borra': return [
+        { t: 'Borra\ncentrum', a: () => newCycle('borr') }, { t: 'Gänga\ncentrum', a: () => newCycle('gcent') },
+        { t: 'Borra\nBrotsch', a: notYet('Borra Brotsch') }, { t: 'Positio-\nner', a: notYet('Positioner (C-axel)') }];
+      case 'svarva': return [
+        { t: 'Svarvning\n1', a: () => newCycle('sv1') }, { t: 'Svarvning\n2', a: () => newCycle('sv2') },
+        { t: 'Svarvning\n3', a: notYet('Svarvning 3 (vinklar)') }, { t: 'Spår', a: () => newCycle('spar') },
+        { t: 'Fri-\nstick', a: notYet('Fristick') }, { t: 'Gänga', a: () => newCycle('gang') },
+        { t: 'Avstick', a: () => newCycle('avst') }];
+      case 'kontur': return [{ t: 'Ny\nkontur', a: notYet('Ny kontur') }];
+      case 'diverse': return [
+        { t: 'Program-\nhuvud', a: () => { S.sel = 0; openForm(); } },
+        { t: 'Inställ-\nningar', a: notYet('Inställningar') }, { t: 'Upprepa', a: notYet('Upprepa') },
+        { t: 'Under-\nprogram', a: notYet('Underprogram') }];
+      case 'bearbeta': return [
+        { t: 'Ändra', a: () => openForm() },
+        { t: 'Kopiera', a: () => { const b = selBlock(); if (b) { S.clip = clone(b); setMsg('Steget kopierat.'); } } },
+        { t: 'Klistra\nin', a: paste },
+        { t: 'Klipp\nut', a: () => { const b = selBlock(); if (b) { S.clip = clone(b); delSel(); setMsg('Steget urklippt.'); } } },
+        { t: 'Radera', cls: 'red', a: () => { if (selBlock()) { delSel(); setMsg('Steget raderat.'); } } },
+        { t: 'Flytta\nupp', a: () => move(-1) }, { t: 'Flytta\nner', a: () => move(1) }];
+      default: return [];
+    }
+  }
+  const selBlock = () => (S.sel > 0 ? prog().blocks[S.sel - 1] : null);
+  function delSel() { const p = prog(); if (S.sel > 0 && S.sel <= p.blocks.length) { p.blocks.splice(S.sel - 1, 1); S.sel = Math.min(S.sel, p.blocks.length); save(); render(); } }
+  function paste() { if (!S.clip) return setMsg('Inget att klistra in.'); const p = prog(); p.blocks.splice(S.sel, 0, clone(S.clip)); S.sel++; save(); render(); }
+  function move(d) {
+    const p = prog(); const i = S.sel - 1; const j = i + d;
+    if (i < 0 || j < 0 || j >= p.blocks.length) return;
+    [p.blocks[i], p.blocks[j]] = [p.blocks[j], p.blocks[i]]; S.sel += d; save(); render();
+  }
+
+  function renderList() {
+    const p = prog();
+    const warn = C.buildPath(p, DB.tools).warnings;
+    const wb = new Set(warn.map((w) => w.block));
+    const rows = [];
+    rows.push(`<tr data-i="0" class="${S.sel === 0 ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="n">N5</td><td class="nm">${esc(DB.current)}</td><td class="sym"></td><td class="tx">0-pkt.ff ${gNum(p.header.G)} ${esc(p.header.G)}</td></tr>`);
+    p.blocks.forEach((b, i) => {
+      rows.push(`<tr data-i="${i + 1}" class="${S.sel === i + 1 ? 'sel' : ''} ${wb.has(i) ? 'warn' : ''}"><td class="ic">${icon(b)}</td><td class="n">N${5 * (i + 2)}</td><td class="nm">${esc(C.listName(b))}</td><td class="sym">${esc(C.listSym(b))}</td><td class="tx">${esc(C.summary(b))}</td></tr>`);
+    });
+    rows.push(`<tr data-i="${p.blocks.length + 1}" class="${S.sel === p.blocks.length + 1 ? 'sel' : ''}"><td class="ic"><b style="font-size:10px">END</b></td><td class="n"></td><td class="nm">Programslut</td><td class="sym"></td><td class="tx">N=1</td></tr>`);
+    $('#sMain').innerHTML = `<div class="plist"><table>${rows.join('')}</table></div>`;
+    $('#sMain').querySelectorAll('tr').forEach((tr) => {
+      tr.addEventListener('click', () => { S.sel = +tr.dataset.i; renderList(); listInfo(); });
+      tr.addEventListener('dblclick', () => { S.sel = +tr.dataset.i; openForm(); });
+    });
+    const cur = $('#sMain').querySelector('tr.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+    listInfo(warn);
+  }
+  function listInfo(warn) {
+    warn = warn || C.buildPath(prog(), DB.tools).warnings;
+    const w = warn.find((x) => x.block === S.sel - 1);
+    if (w) { $('#sInfo').textContent = '⚠ ' + w.msg; return; }
+    if (S.msg) { $('#sInfo').textContent = S.msg; return; }
+    $('#sInfo').textContent = S.sel === 0 ? 'Programhuvud: ämne, återdrag och verktygsväxlingspunkt. Dubbelklicka eller Bearbeta → Ändra.'
+      : 'Dubbelklicka på ett steg för att öppna det. Nya steg läggs in efter den markerade raden.';
+  }
+
+  function openForm() {
+    const p = prog();
+    if (S.sel === p.blocks.length + 1) return setMsg('Programslut kan inte ändras.');
+    if (S.sel === 0) S.form = { block: clone(p.header), isHeader: true, index: -1 };
+    else S.form = { block: clone(p.blocks[S.sel - 1]), isNew: false, index: S.sel - 1 };
+    S.view = 'form'; S.menu = null; S.fieldK = null;
+    setMsg('');
+    render();
+  }
+  function formCancel() { S.form = null; S.view = 'list'; setMsg(''); render(); }
+  function formAccept() {
+    const p = prog(); const F = S.form;
+    // kontrollera tomma tal
+    const def = F.isHeader ? C.CYCLES.header : C.CYCLES[F.block.cyc];
+    for (const fd of def.fields) {
+      if (fd.show && !fd.show(F.block)) continue;
+      if ((fd.type === 'num' || fd.type === 'vs') && (F.block[fd.k] == null || isNaN(F.block[fd.k]))) {
+        S.fieldK = fd.k; setMsg(`Fältet ${fd.label || fd.k} saknar ett giltigt värde.`); return render();
+      }
+    }
+    if (F.isHeader) { p.header = F.block; }
+    else if (F.isNew) { p.blocks.splice(F.index, 0, F.block); S.sel = F.index + 1; }
+    else { p.blocks[F.index] = F.block; }
+    save();
+    S.form = null; S.view = 'list';
+    const w = C.buildPath(p, DB.tools).warnings.find((x) => x.block === S.sel - 1);
+    setMsg(w ? '⚠ ' + w.msg : 'Steget sparat.');
+    render();
+  }
+
+  // ------------------------------------------------------------ program: formulär
+  function renderForm() {
+    const F = S.form, b = F.block, p = prog();
+    const def = F.isHeader ? C.CYCLES.header : C.CYCLES[b.cyc];
+    const fields = def.fields.filter((fd) => !fd.show || fd.show(b));
+    if (!S.fieldK || !fields.find((f) => f.k === S.fieldK)) S.fieldK = fields[0].k;
+    const strip = [`<div class="${F.isHeader ? 'cur' : ''}">P</div>`]
+      .concat(p.blocks.map((x, i) => `<div class="${!F.isHeader && !F.isNew && F.index === i ? 'cur' : ''}">${icon(x).replace('width="22"', 'width="18"').replace('height="20"', 'height="16"')}</div>`))
+      .concat(F.isNew ? ['<div class="cur">+</div>'] : []).concat(['<div>END</div>']).join('');
+
+    const rows = fields.map((fd) => {
+      const cur = fd.k === S.fieldK ? 'cur' : '';
+      const v = b[fd.k];
+      let ctl = '', unit = fd.unit || '';
+      if (fd.type === 'num') ctl = `<input inputmode="decimal" data-k="${fd.k}" value="${esc(v == null ? '' : String(v))}">`;
+      else if (fd.type === 'tool') { ctl = `<span class="tool" data-k="T">${esc(v || '— välj —')}</span>`; unit = 'D1'; }
+      else if (fd.type === 'toggle') { const o = fd.opts.find((x) => x[0] === v) || fd.opts[0]; ctl = `<span class="tog" data-k="${fd.k}">${esc(o[1])}</span>`; }
+      else if (fd.type === 'vs') { ctl = `<input inputmode="decimal" data-k="V" value="${esc(v == null ? '' : String(v))}">`; unit = `<span class="click" data-vs="1">${b.vs === 'S' ? 'varv/min' : 'm/min'}</span>`; }
+      else if (fd.type === 'image') ctl = `${v ? `<img src="${v}" alt="">` : ''}<button data-img="1">${v ? 'Byt' : 'Välj bild'}</button>${v ? '<button data-imgdel="1">Ta bort</button>' : ''}`;
+      const lbl = fd.type === 'vs' ? (b.vs === 'S' ? 'S' : 'V') : (fd.label || '');
+      return `<div class="frow ${cur} ${fd.type === 'image' ? 'img' : ''}" data-row="${fd.k}"><span class="fl">${esc(lbl)}</span><span class="fv">${ctl}</span><span class="fu ${fd.type === 'vs' ? 'click' : ''}">${fd.type === 'vs' ? unit : esc(unit)}</span></div>`;
+    }).join('');
+
+    $('#sMain').innerHTML = `<div class="form"><div class="fstrip">${strip}</div><div class="fgfx"><canvas id="fCv"></canvas></div>
+      <div class="fpanel"><div class="fhead">${esc(def.name)}</div>${rows}</div></div>`;
+
+    const main = $('#sMain');
+    main.querySelectorAll('.frow').forEach((r) => r.addEventListener('click', (e) => {
+      const k = r.dataset.row; S.fieldK = k; markField();
+      const fd = fields.find((x) => x.k === k);
+      if (e.target.closest('.tog')) { const i = fd.opts.findIndex((o) => o[0] === b[k]); b[k] = fd.opts[(i + 1) % fd.opts.length][0]; renderForm(); }
+      else if (e.target.closest('.tool')) { openToolPick(); }
+      else if (e.target.closest('[data-vs]')) { b.vs = b.vs === 'S' ? 'V' : 'S'; renderForm(); }
+      else if (e.target.closest('[data-img]')) { $('#hdrImg').click(); }
+      else if (e.target.closest('[data-imgdel]')) { b.ritning = null; renderForm(); }
+      else { const inp = r.querySelector('input'); if (inp && e.target !== inp) inp.focus(); }
+    }));
+    main.querySelectorAll('input[data-k]').forEach((inp) => {
+      inp.addEventListener('focus', () => { S.fieldK = inp.dataset.k; markField(); inp.select(); });
+      inp.addEventListener('input', () => { b[inp.dataset.k] = parseNum(inp.value); drawFormGfx(); });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const all = [...main.querySelectorAll('input[data-k]')]; const i = all.indexOf(inp);
+          if (all[i + 1]) all[i + 1].focus(); else inp.blur();
+        }
+      });
+    });
+    markField();
+    requestAnimationFrame(drawFormGfx);
+  }
+  function markField() {
+    const F = S.form; if (!F) return;
+    const def = F.isHeader ? C.CYCLES.header : C.CYCLES[F.block.cyc];
+    $('#sMain').querySelectorAll('.frow').forEach((r) => r.classList.toggle('cur', r.dataset.row === S.fieldK));
+    const fd = def.fields.find((x) => x.k === S.fieldK);
+    $('#sSubR').textContent = fd ? (fd.type === 'tool' ? 'Verktygsnamn' : (fd.label || fd.k)) : '';
+    $('#sInfo').textContent = S.msg || (fd ? fd.help : '');
+    S.msg = '';
+  }
+
+  $('#hdrImg').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file || !S.form) return;
+    const url = await shrinkImage(file);
+    S.form.block.ritning = url; renderForm();
+  });
+
+  function drawFormGfx() {
+    const cv = $('#fCv'); if (!cv || !S.form) return;
+    const box = cv.parentElement.getBoundingClientRect();
+    const scaleFix = box.width / cv.parentElement.offsetWidth || 1;
+    cv.width = Math.round(cv.parentElement.offsetWidth); cv.height = Math.round(cv.parentElement.offsetHeight);
+    void scaleFix;
+    const c = cv.getContext('2d'); const W = cv.width, Hh = cv.height;
+    const F = S.form; const p = prog();
+    const H = F.isHeader ? F.block : p.header;
+    c.fillStyle = '#e7edf4'; c.fillRect(0, 0, W, Hh);
+    const ok = (v) => typeof v === 'number' && isFinite(v);
+    if (![H.XA, H.ZA, H.ZI, H.ZB].every(ok)) return;
+
+    let path = null;
+    if (!F.isHeader && C.CYCLES[F.block.cyc].path) {
+      try { path = C.buildPath({ header: H, blocks: [F.block] }, DB.tools); } catch (e) { path = null; }
+    }
+    // utsnitt: zooma på stegets rörelser (som på maskinen), annars hela ämnet
+    let zLo = Math.max(H.ZA - H.ZI, H.ZB - 5), zHi = H.ZA + 4, rHi = H.XA / 2 + 4, rLo = 0;
+    const zSafe = H.ZA + (H.ZRA || 1);
+    if (path && path.moves.length) {
+      let a = Infinity, b = -Infinity, c1 = Infinity, d1 = -Infinity;
+      path.moves.forEach((m) => {
+        if (m.rapid && (m.z > zSafe + 0.01 || m.x > H.XA + 4 * (H.SC || 1) + 0.01)) return;
+        [[m.z0, m.x0], [m.z, m.x]].forEach(([z, x]) => { if (z > zSafe + 0.01) return; a = Math.min(a, z); b = Math.max(b, z); c1 = Math.min(c1, x / 2); d1 = Math.max(d1, x / 2); });
+      });
+      if (isFinite(a)) {
+        const mz = Math.max(2, (b - a) * 0.25), mr = Math.max(2, (d1 - c1) * 0.35);
+        zLo = a - mz; zHi = Math.max(b, H.ZA) + mz; rLo = Math.max(0, c1 - mr); rHi = d1 + mr;
+        if (rHi - rLo < 8) { const m = (rHi + rLo) / 2; rLo = Math.max(0, m - 4); rHi = rLo + 8; }
+      }
+    }
+    const pad = 46;
+    const sc = Math.min((W - pad - 14) / (zHi - zLo), (Hh - pad - 14) / (rHi - rLo));
+    const ox = pad + (W - pad - 14 - (zHi - zLo) * sc) / 2 - zLo * sc;
+    const oy = Hh - pad + rLo * sc;
+    c.save(); c.beginPath(); c.rect(pad, 4, W - pad - 4, Hh - pad - 4); c.clip();
+    const X = (z) => ox + z * sc, Y = (r) => oy - r * sc;
+    // ämne
+    const rIn = H.amne === 'ror' ? (H.XI || 0) / 2 : 0;
+    c.fillStyle = '#d3dbe6';
+    c.fillRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
+    c.strokeStyle = '#59677a'; c.lineWidth = 1;
+    c.strokeRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
+    // chuck
+    c.fillStyle = '#2c3aa8';
+    c.fillRect(X(H.ZB - 25), Y(H.XA / 2 + 12), 25 * sc, 12 * sc);
+    c.restore();
+    // axlar
+    c.strokeStyle = '#333'; c.beginPath(); c.moveTo(pad, Hh - pad); c.lineTo(W - 8, Hh - pad); c.moveTo(pad, Hh - pad); c.lineTo(pad, 8); c.stroke();
+    c.fillStyle = '#123'; c.font = '11px monospace';
+    const stepZ = niceStep((zHi - zLo) / 5), stepR = niceStep((rHi - rLo) / 4);
+    for (let z = Math.ceil(zLo / stepZ) * stepZ; z <= zHi; z += stepZ) { c.fillRect(X(z), Hh - pad, 1, 4); c.fillText(z.toFixed(1), X(z) - 14, Hh - pad + 16); }
+    for (let r = Math.ceil(rLo / stepR) * stepR; r <= rHi; r += stepR) { c.fillRect(pad - 4, Y(r), 4, 1); c.fillText((2 * r).toFixed(1), 4, Y(r) + 4); }
+    c.fillText('Xø', pad - 30, 14); c.fillText('Z', W - 16, Hh - pad - 6);
+    // nollpunktslinje
+    c.setLineDash([3, 3]); c.strokeStyle = '#777'; c.beginPath(); c.moveTo(X(0), oy); c.lineTo(X(0), 10); c.stroke(); c.setLineDash([]);
+    c.save(); c.beginPath(); c.rect(pad, 4, W - pad - 4, Hh - pad - 4); c.clip();
+    if (path) {
+      path.moves.forEach((m) => {
+        c.strokeStyle = m.rapid ? '#d22' : '#0a8a32'; c.setLineDash(m.rapid ? [4, 3] : []); c.lineWidth = m.rapid ? 1 : 1.4;
+        c.beginPath(); c.moveTo(X(m.z0), Y(m.x0 / 2)); c.lineTo(X(m.z), Y(m.x / 2)); c.stroke();
+      });
+      c.setLineDash([]);
+      c.restore();
+      if (path.warnings.length) {
+        c.fillStyle = '#b00'; c.font = 'bold 12px Arial';
+        path.warnings.slice(0, 3).forEach((w, i) => c.fillText('⚠ ' + w.msg.replace(/^N\d+ [^:]+: /, ''), pad + 4, 18 + i * 16));
+      }
+    }
+  }
+  function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const n = x / p; return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p; }
+
+  // ------------------------------------------------------------ verktygsval
+  function openToolPick() {
+    const cur = S.form.block.T;
+    S.toolSel = Math.max(0, DB.tools.findIndex((t) => t.name === cur));
+    S.view = 'toolpick'; render();
+  }
+  const TYP = { ytter: 'Svarvstål utv.', inv: 'Slätstål inv.', stick: 'Stickstål', borr: 'Borr', ganga: 'Gängstål', tapp: 'Gängtapp' };
+  const TYPICON = { ytter: '◣', inv: '◤', stick: '▮', borr: '⇤', ganga: '▼', tapp: '⇶' };
+  function renderToolPick() {
+    const rows = DB.tools.map((t, i) => `<tr data-i="${i}" class="${i === S.toolSel ? 'sel' : ''}"><td class="ty">${TYPICON[t.typ] || ''}</td><td>${esc(t.name)}</td><td>1</td><td>${f3(t.lx)}</td><td>${f3(t.lz)}</td><td>${t.typ === 'borr' || t.typ === 'tapp' ? 'Ø' + f3(t.diam) : f3(t.r)}</td><td>${esc(TYP[t.typ] || t.typ)}</td></tr>`).join('');
+    $('#sMain').innerHTML = `<div class="tlist"><table><tr><th>Typ</th><th>Verktygsnamn</th><th>DP</th><th>Längd X</th><th>Längd Z</th><th>Radie/Ø</th><th>Sort</th></tr>${rows}</table></div>`;
+    $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => {
+      tr.addEventListener('click', () => { S.toolSel = +tr.dataset.i; renderToolPick(); });
+      tr.addEventListener('dblclick', () => { S.toolSel = +tr.dataset.i; pickTool(); });
+    });
+    $('#sInfo').textContent = 'Välj verktyg och tryck "Till program". Verktygslistan ändras under VERKTYG NOLLP.';
+  }
+  function pickTool() { const t = DB.tools[S.toolSel]; if (t) S.form.block.T = t.name; S.view = 'form'; S.fieldK = 'T'; render(); }
+
+  // ------------------------------------------------------------ simulering
+  function openSim() {
+    if (S.view === 'form' || S.view === 'toolpick') { setMsg('Tryck Anta eller Avbrott först.'); return; }
+    S.view = 'sim'; S.menu = null; S.simSub = false;
+    render();
+  }
+  function stopSim() { if (sim) sim.stop(); }
+  function simEnd() { stopSim(); S.view = 'list'; S.simSub = false; setAlarm(''); render(); }
+
+  function renderSim() {
+    const p = prog();
+    $('#sMain').innerHTML = `<div class="simv"><canvas id="simCv"></canvas>
+      <div class="simstat"><div id="ssX"></div><div id="ssP"></div><div id="ssB"></div><div id="ssT"></div>
+      <div id="ssZ"></div><div>0-pkt.ff ${gNum(p.header.G)} ${esc(p.header.G)}</div><div id="ssTool"></div><div>D1</div></div>
+      <div class="simmsg" id="ssMsg"></div><div id="ssWarn"></div></div>`;
+    const cv = $('#simCv');
+    cv.width = cv.offsetWidth; cv.height = cv.offsetHeight;
+    sim = new window.ST_Sim(cv, { onUpdate: simStatus, onDone: () => { simStatus(sim.status()); render(); } });
+    sim.load(p, DB.tools);
+    if (sim.warnings.length) {
+      $('#ssWarn').innerHTML = `<div class="simwarn"><b>Kontrollera programmet:</b><br>${sim.warnings.map((w) => '⚠ ' + esc(w.msg)).join('<br>')}</div>`;
+    }
+    setupPan(cv);
+    simStatus(sim.status());
+  }
+  function fmtTime(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`; }
+  function simStatus(st) {
+    if (!$('#ssX')) return;
+    $('#ssX').textContent = `X ${f3(st.x)}`;
+    $('#ssZ').textContent = `Z ${f3(st.z)}`;
+    $('#ssP').textContent = DB.current;
+    $('#ssB').textContent = st.done ? 'Programslut' : st.block >= 0 ? `N${5 * (st.block + 2)} ${st.label}` : st.label;
+    $('#ssTool').textContent = st.tool ? `T=${st.tool}` : '';
+    $('#ssT').textContent = fmtTime(st.time);
+    const m = $('#ssMsg');
+    if (st.alarm) { m.textContent = st.alarm; m.className = 'simmsg alarm'; setAlarm('Simulering stoppad: krock'); }
+    else {
+      m.className = 'simmsg';
+      m.textContent = st.done ? `Simulering klar. Bearbetningstid ${fmtTime(st.total)}.`
+        : st.running ? `Simulering pågår  ×${st.speed}${st.single ? '  enkelblock' : ''}`
+          : (st.time > 0 ? 'Simulering stoppad. Tryck ◇ för att fortsätta.' : 'Simulering startberedd');
+    }
+    if (S.view === 'sim' && !S.simSub) {
+      // uppdatera start/stopp-knappens utseende
+      const k = RK[0]; if (k) { const want = st.running ? '■\nStopp' : '◇\nStart'; if (k.t !== want) render(); }
+    }
+  }
+  function setupPan(cv) {
+    let drag = null;
+    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, px: sim.pan.x, py: sim.pan.y }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const k = cv.width / cv.getBoundingClientRect().width;
+      sim.pan.x = drag.px + (e.clientX - drag.x) * k; sim.pan.y = drag.py + (e.clientY - drag.y) * k; sim.draw();
+    });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); sim.zoom *= e.deltaY < 0 ? 1.15 : 1 / 1.15; sim.draw(); }, { passive: false });
+  }
+  function simRight() {
+    if (!sim) return [];
+    if (S.simSub) return [
+      { t: 'Zoom\n+', a: () => { sim.zoom *= 1.3; sim.draw(); } },
+      { t: 'Zoom\n−', a: () => { sim.zoom /= 1.3; sim.draw(); } },
+      { t: 'Auto-\nzoom', a: () => { sim.zoom = 1; sim.pan = { x: 0, y: 0 }; sim.draw(); } },
+      { t: 'Snabbare', a: () => { sim.speed = Math.min(512, sim.speed * 2); sim.emit(); } },
+      { t: 'Lång-\nsammare', a: () => { sim.speed = Math.max(0.25, sim.speed / 2); sim.emit(); } },
+      { t: 'Enkel-\nblock', on: sim.single, a: () => { sim.single = !sim.single; sim.emit(); render(); } },
+      null,
+      { t: 'Tillbaka', a: () => { S.simSub = false; render(); } },
+    ];
+    const st = sim.status();
+    return [
+      { t: st.running ? '■\nStopp' : '◇\nStart', cls: st.running ? 'stop' : 'go', a: () => { if (sim.done || sim.alarm) { sim.reset(); setAlarm(''); } sim.toggle(); render(); } },
+      { t: '↺\nÅterställ', a: () => { sim.reset(); setAlarm(''); render(); } },
+      null,
+      { t: 'Sidovy', on: sim.view === 'side', a: () => { sim.view = 'side'; sim.draw(); render(); } },
+      { t: 'Halv-\nsnitt', on: sim.view === 'half', a: () => { sim.view = 'half'; sim.draw(); render(); } },
+      { t: 'Frontvy', on: sim.view === 'front', a: () => { sim.view = 'front'; sim.draw(); render(); } },
+      { t: 'Detal-\njer', a: () => { S.simSub = true; render(); } },
+      { t: 'Slut', a: simEnd },
+    ];
+  }
+
+  // ------------------------------------------------------------ maskin
+  const mach = () => DB.mach;
+  function curXA() { const p = prog(); return p ? p.header.XA : 60; }
+  function g() { return DB.offsets[mach().zG] || DB.offsets.G54; }
+
+  function renderMachine() {
+    const M = mach(); const t = DB.tools.find((x) => x.name === M.tool) || DB.tools[0];
+    const wz = M.z - DB.offsets.G54.Z;
+    const low = S.mview === 'zero' ? zeroPanel() : S.mview === 'tsm' ? tsmPanel() : `<div class="body" style="align-items:center;justify-content:center;color:#456;padding:20px;font:14px Arial">
+      Tryck <b>&nbsp;0-pkt operat&nbsp;</b> för att sätta nollpunkten i Z med skrapmetoden, eller <b>&nbsp;T,S,M&nbsp;</b> för att byta verktyg och starta spindeln.</div>`;
+    $('#sMain').innerHTML = `<div class="mach">
+      <div class="mpos"><div class="mhead"><span>Operat  ø</span><span>Position  [mm]</span></div>
+        <div class="ax"><b>X</b><span>${f3(M.x)}</span></div><div class="ax"><b>Z</b><span>${f3(wz)}</span></div>
+        <div style="padding:0 10px;font-size:11px;color:#567">Maskin Z ${f3(M.z)}  ·  G54 Z ${f3(DB.offsets.G54.Z)}</div></div>
+      <div class="mtfs"><div class="mhead"><span>T,F,S</span><span></span></div>
+        <div class="r"><b>T</b><span style="flex:1">${esc(t.name)}<br><small>${DB.tools.indexOf(t) + 1}   ${t.r != null ? f3(t.r) : ''}</small></span><span>D1</span></div>
+        <div class="r"><b>F</b><span style="flex:1;text-align:right">0.000<br>0.000</span><span>95%<br>mm/min</span></div>
+        <div class="r"><b>S</b><span style="flex:1;text-align:right">${M.sp === 'M5' ? '0.0' : f3(M.S).replace(/0+$/, '0')}<br>${f3(M.S).replace(/0+$/, '0')}</span><span>${M.sp === 'M5' ? 'stopp' : M.sp === 'M3' ? '↻ M3' : '↺ M4'}<br>100%</span></div>
+      </div>
+      <div class="mlow">${low}</div></div>`;
+    if (S.mview === 'zero') { drawZeroGfx(); bindZero(); }
+    if (S.mview === 'tsm') bindTsm();
+    $('#sInfo').textContent = S.msg || (S.mview === 'zero'
+      ? 'Kör fram verktyget med knapparna under skärmen tills skäret nuddar planytan, skriv Z0 och tryck Sätt 0-pkt.ff.'
+      : 'Manuell drift. Använd knapparna under skärmen för att köra axlarna.');
+    S.msg = '';
+  }
+  function contactState() {
+    const M = mach(); const d = M.z - M.faceZ; const inside = M.x < curXA();
+    if (!inside) return { cls: 'info', txt: 'Verktyget är utanför ämnets diameter i X. Kör in i X (X −) så att skäret står framför planytan.' };
+    if (d > 0.5) return { cls: 'info', txt: 'Skäret står framför planytan. Kör närmare i Z −. Byt till mindre steg när du är nära.' };
+    if (d > 0.01) return { cls: 'info', txt: 'Nära nu. Gå ner till steg 0,01 eller 0,001.' };
+    if (d >= -0.005) return { cls: 'ok', txt: M.sp === 'M5' ? 'Skäret nuddar planytan. (På riktigt: starta spindeln och skrapa lätt.) Sätt 0-pkt.ff nu.' : 'Skäret skrapar planytan. Sätt 0-pkt.ff nu.' };
+    return { cls: 'bad', txt: `Skäret har gått ${f3(-d)} mm in i ytan. Backa (Z +) och nudda igen.` };
+  }
+  function zeroPanel() {
+    const M = mach(); const cs = contactState();
+    return `<div class="mhead"><span>Kant</span><span>Operatkant</span></div><div class="body"><canvas id="zCv"></canvas>
+      <div class="zf"><div class="row"><span>0-pkt.ff</span><span class="tag" id="zG">${gNum(M.zG)}</span><span>${esc(M.zG)}</span></div>
+      <div class="row"><span>Z0</span><input id="zZ0" inputmode="decimal" value="${f3(M.z0 || 0)}"><span>ABS</span></div>
+      <div class="row" style="margin-top:20px"><span>0-pkt.ff</span><span>${esc(M.zG)}</span></div>
+      <div class="row"><span>Z0</span><span><b>${f3(g().Z)}</b></span></div>
+      <div class="contact ${cs.cls}">${esc(cs.txt)}</div></div></div>`;
+  }
+  function bindZero() {
+    $('#zG').addEventListener('click', () => { const L = ['G54', 'G55', 'G56', 'G57']; mach().zG = L[(L.indexOf(mach().zG) + 1) % 4]; save(); render(); });
+    $('#zZ0').addEventListener('input', (e) => { const v = parseNum(e.target.value); if (v != null) { mach().z0 = v; save(); } });
+  }
+  function setZero() {
+    const M = mach(); const old = g().Z; const nz = +(M.z - (M.z0 || 0)).toFixed(3);
+    g().Z = nz; save();
+    const cs = contactState();
+    setMsg(`${M.zG} Z: ${f3(old)} → ${f3(nz)} (ändrat ${f3(Math.abs(nz - old))} mm).` + (cs.cls === 'ok' ? ' Rätt -- skäret låg mot planytan.' : ' OBS: skäret låg inte mot planytan, nollpunkten blev fel!'));
+    render();
+  }
+  function drawZeroGfx() {
+    const cv = $('#zCv'); if (!cv) return;
+    cv.width = cv.offsetWidth; cv.height = cv.offsetHeight;
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, M = mach();
+    c.fillStyle = '#dde6ef'; c.fillRect(0, 0, W, H);
+    const faceX = W * 0.55, cy = H * 0.62, rpx = H * 0.32;
+    c.fillStyle = '#2c3aa8'; c.fillRect(faceX - 190, cy - rpx - 26, 60, 26); c.fillRect(faceX - 190, cy + rpx, 60, 26);
+    c.fillStyle = '#fff'; c.strokeStyle = '#333'; c.fillRect(faceX - 160, cy - rpx, 160, 2 * rpx); c.strokeRect(faceX - 160, cy - rpx, 160, 2 * rpx);
+    c.setLineDash([10, 3, 2, 3]); c.beginPath(); c.moveTo(10, cy); c.lineTo(W - 10, cy); c.stroke(); c.setLineDash([]);
+    // verktyg: avståndet förstoras nära ytan
+    const d = M.z - M.faceZ;
+    const sgn = Math.sign(d) || 0;
+    const vis = sgn * Math.min(W * 0.35, Math.log10(1 + Math.abs(d) * 1000) * 38);
+    const tx = faceX + vis;
+    const xr = M.x / 2, inside = M.x < curXA();
+    const ty = inside ? cy - rpx * Math.min(1, xr / (curXA() / 2)) : cy - rpx - Math.min(70, (xr - curXA() / 2) * 6 + 8);
+    c.fillStyle = '#8f99a6'; c.fillRect(tx + 2, ty - 70, 14, 62);
+    c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx + 10, ty - 3); c.lineTo(tx + 12, ty - 14); c.lineTo(tx + 3, ty - 10); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#123'; c.font = '12px monospace'; c.fillText('Z', faceX - 4, H - 8);
+    if (Math.abs(d) <= 0.01 && inside) { c.fillStyle = '#f80'; for (let i = 0; i < 6; i++) { c.fillRect(tx - 2 - Math.random() * 10, ty + Math.random() * 12 - 6, 3, 2); } }
+  }
+  function tsmPanel() {
+    const M = mach();
+    const opts = DB.tools.map((t) => `<option ${t.name === M.tool ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+    return `<div class="mhead"><span>T, S, M</span><span></span></div><div class="body"><div class="zf">
+      <div class="row"><span>T</span><select id="tsT" style="font:bold 14px monospace;height:26px">${opts}</select><span>D1</span></div>
+      <div class="row"><span>S</span><input id="tsS" inputmode="decimal" value="${M.S}"><span>varv/min</span></div>
+      <div class="row"><span>Spindel</span><span class="tag" id="tsM">${M.sp}</span><span>M3 medurs · M4 moturs · M5 stopp</span></div>
+      <p style="font:13px Arial;color:#456">Tryck "Cykel start" för att byta verktyg och starta spindeln.</p></div></div>`;
+  }
+  let tsmPending = null;
+  function bindTsm() {
+    const M = mach(); tsmPending = tsmPending || { tool: M.tool, S: M.S, sp: M.sp };
+    $('#tsT').value = tsmPending.tool; $('#tsS').value = tsmPending.S; $('#tsM').textContent = tsmPending.sp;
+    $('#tsT').addEventListener('change', (e) => { tsmPending.tool = e.target.value; });
+    $('#tsS').addEventListener('input', (e) => { const v = parseNum(e.target.value); if (v != null) tsmPending.S = v; });
+    $('#tsM').addEventListener('click', () => { const L = ['M3', 'M4', 'M5']; tsmPending.sp = L[(L.indexOf(tsmPending.sp) + 1) % 3]; $('#tsM').textContent = tsmPending.sp; });
+  }
+  function machineKeys() {
+    const b = [
+      { t: 'T,S,M', on: S.mview === 'tsm', a: () => { S.mview = S.mview === 'tsm' ? 'manual' : 'tsm'; tsmPending = null; render(); } },
+      null,
+      { t: '0-pkt\noperat', on: S.mview === 'zero', a: () => { S.mview = S.mview === 'zero' ? 'manual' : 'zero'; render(); } },
+      { t: 'Mät\nverkt.', a: notYet('Mät verktyg') }, null,
+      { t: 'Posi-\ntion', a: notYet('Positionering') }, { t: 'Skrubb', a: notYet('Skrubbning') }, null];
+    let r = [null, { t: 'Nollpkt.\nförflyttn.', a: () => { goArea('tools'); S.tview = 'offsets'; render(); } }];
+    if (S.mview === 'zero') r = r.concat([null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.mview = 'manual'; render(); } }, { t: 'Sätt\n0-pkt.ff', a: setZero }]);
+    if (S.mview === 'tsm') r = r.concat([null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.mview = 'manual'; render(); } },
+      { t: 'Cykel\nstart', cls: 'go', a: () => { const M = mach(); Object.assign(M, { tool: tsmPending.tool, S: tsmPending.S, sp: tsmPending.sp }); tsmPending = null; save(); S.mview = 'manual'; setMsg(`T=${M.tool} inväxlat, S${M.S} ${M.sp}.`); render(); } }]);
+    return [b, r];
+  }
+
+  // jogg
+  document.querySelectorAll('#jog [data-inc]').forEach((b) => b.addEventListener('click', () => { mach().inc = +b.dataset.inc; save(); updJog(); }));
+  document.querySelectorAll('#jog [data-sp]').forEach((b) => b.addEventListener('click', () => { mach().sp = b.dataset.sp; save(); updJog(); if (S.area === 'machine') render(); }));
+  document.querySelectorAll('#jog [data-jog]').forEach((b) => b.addEventListener('click', () => jog(b.dataset.jog)));
+  function jog(dir) {
+    if (S.area !== 'machine') return;
+    const M = mach(); const inc = M.inc || 0.1;
+    let nx = M.x, nz = M.z;
+    if (dir === 'X-') nx -= 2 * inc; if (dir === 'X+') nx += 2 * inc;
+    if (dir === 'Z-') nz -= inc; if (dir === 'Z+') nz += inc;
+    nx = +nx.toFixed(3); nz = +nz.toFixed(3);
+    const XA = curXA();
+    // krock: in i ämnet
+    if (nx < XA && nz < M.faceZ - 0.05) {
+      if (M.x >= XA && nz < M.faceZ) { setAlarm('KROCK: verktyget kördes in i ämnets mantelyta (X).'); }
+      else setAlarm('KROCK: verktyget kördes in i ämnet. Använd mindre steg nära ytan!');
+      M.z = Math.max(nz, M.faceZ - 0.05); if (M.x >= XA) M.x = Math.max(nx, XA);
+      save(); render(); return;
+    }
+    if (nx < 0) nx = 0;
+    M.x = nx; M.z = nz; setAlarm(''); save(); render();
+  }
+  function updJog() {
+    const M = mach();
+    document.querySelectorAll('#jog [data-inc]').forEach((b) => b.classList.toggle('on', +b.dataset.inc === M.inc));
+    document.querySelectorAll('#jog [data-sp]').forEach((b) => b.classList.toggle('on', b.dataset.sp === M.sp));
+    $('#jog').classList.toggle('off', S.area !== 'machine');
+  }
+  document.addEventListener('keydown', (e) => {
+    if (S.area !== 'machine' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const m = { ArrowLeft: 'Z-', ArrowRight: 'Z+', ArrowUp: 'X+', ArrowDown: 'X-' }[e.key];
+    if (m) { e.preventDefault(); jog(m); }
+  });
+
+  // ------------------------------------------------------------ verktyg och nollpunkter
+  function renderTools() {
+    if (S.tview === 'offsets') {
+      const rows = ['G54', 'G55', 'G56', 'G57'].map((k) => `<tr><td><b>${k}</b></td><td><input class="num" data-o="${k}" data-a="X" value="${f3(DB.offsets[k].X)}"></td><td><input class="num" data-o="${k}" data-a="Z" value="${f3(DB.offsets[k].Z)}"></td></tr>`).join('');
+      $('#sMain').innerHTML = `<div class="tlist"><table><tr><th>Nollpunktsförflyttning</th><th>X [mm]</th><th>Z [mm]</th></tr>${rows}</table>
+        <p style="padding:8px;font:13px Arial;color:#345">G54 Z sätts enklast i Maskin → 0-pkt operat genom att skrapa planytan. Här kan du läsa och skriva värdena direkt.</p></div>`;
+      $('#sMain').querySelectorAll('input[data-o]').forEach((inp) => inp.addEventListener('change', () => {
+        const v = parseNum(inp.value); if (v != null) { DB.offsets[inp.dataset.o][inp.dataset.a] = v; save(); }
+      }));
+      $('#sInfo').textContent = 'Nollpunktsförflyttningar G54–G57.';
+      return;
+    }
+    const typSel = (t) => `<select data-f="typ">${Object.keys(TYP).map((k) => `<option value="${k}" ${t.typ === k ? 'selected' : ''}>${TYP[k]}</option>`).join('')}</select>`;
+    const n = (t, k) => `<input class="num" data-f="${k}" value="${t[k] == null ? '' : f3(t[k])}">`;
+    const rows = DB.tools.map((t, i) => {
+      const extra = t.typ === 'borr' ? `Ø ${n(t, 'diam')}` : t.typ === 'tapp' ? `Ø ${n(t, 'diam')} P ${n(t, 'stigning')}` : t.typ === 'stick' ? `b ${n(t, 'bredd')}` : t.typ === 'inv' ? `min hål ${n(t, 'minhal')}` : '';
+      return `<tr data-i="${i}" class="${i === S.tlSel ? 'sel' : ''}"><td class="ty">${TYPICON[t.typ] || ''}</td><td><input class="name" data-f="name" value="${esc(t.name)}"></td><td>1</td>
+        <td>${n(t, 'lx')}</td><td>${n(t, 'lz')}</td><td>${t.typ === 'borr' || t.typ === 'tapp' ? '' : n(t, 'r')}</td><td>${typSel(t)}</td><td>${extra}</td></tr>`;
+    }).join('');
+    $('#sMain').innerHTML = `<div class="tlist"><table><tr><th>Typ</th><th>Verktygsnamn</th><th>DP</th><th>Längd X</th><th>Längd Z</th><th>Radie</th><th>Sort</th><th></th></tr>${rows}</table></div>`;
+    $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => {
+      const i = +tr.dataset.i;
+      tr.addEventListener('click', () => { if (S.tlSel !== i) { S.tlSel = i; tr.parentElement.querySelectorAll('tr').forEach((x) => x.classList.toggle('sel', x === tr)); } });
+      tr.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('change', () => {
+        const t = DB.tools[i]; const f = el.dataset.f;
+        if (f === 'name') {
+          const nn = el.value.trim(); if (!nn) return;
+          // byt namn även i programmen
+          Object.values(DB.programs).forEach((p) => p.blocks.forEach((b) => { if (b.T === t.name) b.T = nn; }));
+          if (DB.mach.tool === t.name) DB.mach.tool = nn;
+          t.name = nn;
+        } else if (f === 'typ') { t.typ = el.value; save(); renderTools(); return; }
+        else { const v = parseNum(el.value); if (v != null) t[f] = v; }
+        save();
+      }));
+    });
+    $('#sInfo').textContent = 'Verktygslistan. Ändra direkt i fälten. Längd X/Z används inte av simuleringen, men radie, bredd och diameter gör det.';
+  }
+  function toolsKeys() {
+    const b = [
+      { t: 'Verkt.\nlista', on: S.tview === 'list', a: () => { S.tview = 'list'; render(); } },
+      { t: 'Verkt.\nförsl.', a: notYet('Verktygsförslitning') }, null,
+      { t: 'Mag-\nsin', a: notYet('Magasin') },
+      { t: '0-pkt\nförfl.', on: S.tview === 'offsets', a: () => { S.tview = 'offsets'; render(); } },
+      { t: 'R-para\nmeter', a: notYet('R-parametrar') }];
+    const r = S.tview === 'list' ? [
+      { t: 'Nytt\nverktyg', a: () => { DB.tools.push({ name: 'NYTT_VERKTYG_' + (DB.tools.length + 1), typ: 'ytter', lx: 0, lz: 0, r: 0.4 }); S.tlSel = DB.tools.length - 1; save(); render(); } },
+      null, null,
+      { t: 'Radera', cls: 'red', a: () => {
+        const t = DB.tools[S.tlSel]; if (!t) return;
+        const used = Object.entries(DB.programs).filter(([, p]) => p.blocks.some((b) => b.T === t.name)).map(([n]) => n);
+        if (used.length && !S.confirmDel) { S.confirmDel = true; setMsg(`${t.name} används i ${used.join(', ')}. Tryck Radera igen för att ta bort ändå.`); return; }
+        S.confirmDel = false; DB.tools.splice(S.tlSel, 1); S.tlSel = Math.max(0, S.tlSel - 1); save(); render();
+      } },
+      null,
+      { t: 'Sortera', a: () => { DB.tools.sort((a, b) => a.name.localeCompare(b.name, 'sv')); save(); render(); } }] : [];
+    return [b, r];
+  }
+
+  // ------------------------------------------------------------ programhanterare
+  function renderPM() {
+    const names = Object.keys(DB.programs);
+    if (S.dialog) {
+      $('#sMain').innerHTML = `<div class="dlg"><div class="t">${esc(S.dialog.title)}</div><div class="b"><p>${esc(S.dialog.text || '')}</p>
+        <input id="dlgIn" value="${esc(S.dialog.value || '')}"></div></div>`;
+      const inp = $('#dlgIn'); inp.focus(); inp.select();
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') dialogOk(); });
+      $('#sInfo').textContent = 'Skriv namnet och tryck OK. Använd bara bokstäver A–Z, siffror och _.';
+      return;
+    }
+    const rows = names.map((n, i) => {
+      const p = DB.programs[n];
+      return `<tr data-i="${i}" class="${i === S.pmSel ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="nm" style="width:300px">${esc(n)}${n === DB.current ? '  ◂' : ''}</td><td>${p.blocks.length} steg</td><td>${p.header.amne === 'ror' ? 'Rör' : 'Cylinder'} Ø${p.header.XA}${p.header.ritning ? '  📄 ritning' : ''}</td></tr>`;
+    }).join('');
+    $('#sMain').innerHTML = `<div class="plist"><table>${rows}</table></div>`;
+    $('#sMain').querySelectorAll('tr').forEach((tr) => {
+      tr.addEventListener('click', () => { S.pmSel = +tr.dataset.i; S.confirmDel = false; renderPM(); });
+      tr.addEventListener('dblclick', () => { S.pmSel = +tr.dataset.i; pmOpen(); });
+    });
+    $('#sInfo').textContent = S.msg || 'Programhanteraren. Dubbelklicka eller tryck Öppna för att arbeta i ett program.';
+    S.msg = '';
+  }
+  const pmName = () => Object.keys(DB.programs)[S.pmSel];
+  function pmOpen() { const n = pmName(); if (!n) return; DB.current = n; save(); S.sel = 0; goArea('program'); }
+  const cleanName = (s) => String(s || '').toUpperCase().replace(/[ÅÄ]/g, 'A').replace(/Ö/g, 'O').replace(/[^A-Z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  function dialogOk() {
+    const v = cleanName($('#dlgIn').value);
+    if (!v) { setMsg('Namnet är tomt.'); return; }
+    if (DB.programs[v] && S.dialog.kind !== 'same') { setMsg(`Det finns redan ett program som heter ${v}.`); renderPM(); return; }
+    const d = S.dialog; S.dialog = null; d.ok(v); save(); render();
+  }
+  function pmKeys() {
+    if (S.dialog) return [[], [null, null, null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.dialog = null; render(); } }, { t: 'OK', a: dialogOk }]];
+    return [[], [
+      { t: 'Nytt', a: () => { S.dialog = { title: 'Nytt ShopTurn-program', text: 'Programmet börjar med ett programhuvud där du anger ämnet (cylinder eller rör).', value: 'NYTT_PROGRAM', ok: (n) => { DB.programs[n] = { header: D.header(), blocks: [] }; DB.current = n; S.sel = 0; S.area = 'program'; S.view = 'list'; openForm(); } }; render(); } },
+      { t: 'Öppna', a: pmOpen },
+      { t: 'Kopiera', a: () => { const n = pmName(); if (!n) return; S.dialog = { title: 'Kopiera program', value: n + '_KOPIA', ok: (nn) => { DB.programs[nn] = clone(DB.programs[n]); S.pmSel = Object.keys(DB.programs).indexOf(nn); } }; render(); } },
+      { t: 'Byt\nnamn', a: () => { const n = pmName(); if (!n) return; S.dialog = { title: 'Byt namn', value: n, ok: (nn) => { const p = DB.programs[n]; delete DB.programs[n]; DB.programs[nn] = p; if (DB.current === n) DB.current = nn; S.pmSel = Object.keys(DB.programs).indexOf(nn); } }; render(); } },
+      { t: 'Radera', cls: 'red', a: () => {
+        const n = pmName(); if (!n) return;
+        if (Object.keys(DB.programs).length === 1) return setMsg('Det sista programmet kan inte raderas.');
+        if (!S.confirmDel) { S.confirmDel = true; setMsg(`Radera ${n}? Tryck Radera igen för att bekräfta. Det går inte att ångra.`); return renderPM(); }
+        S.confirmDel = false; delete DB.programs[n]; if (DB.current === n) DB.current = Object.keys(DB.programs)[0]; S.pmSel = 0; save(); render();
+      } },
+      null,
+      { t: 'Spara\nfil', a: exportAll },
+      { t: 'Läs in\nfil', a: () => $('#importFile').click() }]];
+  }
+  function exportAll() {
+    const blob = new Blob([JSON.stringify({ programs: DB.programs, tools: DB.tools, offsets: DB.offsets }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'svarvtranaren-program.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    setMsg('Alla program och verktyg sparade i filen svarvtranaren-program.json. Läs in den på en annan enhet med "Läs in fil".');
+    renderPM();
+  }
+  $('#importFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d.programs) throw new Error('fel format');
+      Object.assign(DB.programs, d.programs); if (d.tools) DB.tools = d.tools; if (d.offsets) DB.offsets = d.offsets;
+      save(); setMsg(`Inläst: ${Object.keys(d.programs).length} program.`); render();
+    } catch (err) { setMsg('Filen gick inte att läsa: ' + err.message); }
+  });
+
+  // ------------------------------------------------------------ hjälp
+  function renderHelp() {
+    $('#sMain').innerHTML = `<div class="help">
+      <h3>Så här fungerar tränaren</h3>
+      <ul><li><b>PROGRAM</b>: stegen i programmet (som på maskinen). Nedre raden: <code>Rak Cirkel</code>, <code>Borra</code>, <code>Svarva</code> ger nya steg i höger kolumn.
+      Dubbelklicka på ett steg för att ändra det. <code>Simulation</code> kör programmet.</li>
+      <li><b>Simulation</b>: <code>◇ Start</code> kör, <code>Detaljer</code> ger zoom, hastighet och enkelblock. Röd streckad linje = snabbgång, grön = matning.
+      Går en snabbgång genom material eller in i chucken stannar simuleringen med KROCK.</li>
+      <li><b>MASKIN</b> → <code>0-pkt operat</code>: öva att sätta nollpunkten. Kör med knapparna under skärmen (eller piltangenterna) tills skäret nuddar planytan och tryck <code>Sätt 0-pkt.ff</code>.</li>
+      <li><b>VERKTYG NOLLP.</b>: verktygslistan och G54–G57.</li>
+      <li><b>PROGRAM-HANTER.</b>: nya program, kopiera, byt namn. <code>Spara fil</code> / <code>Läs in fil</code> flyttar dina program mellan dator och mobil.</li>
+      <li><b>RITNING</b>: ladda upp ett foto av detaljens ritning och ha den bredvid skärmen medan du programmerar.</li>
+      <li><b>^</b> under skärmen = tillbaka.</li></ul>
+      <h3>Bra att kunna</h3>
+      <ul><li>▽ = grovbearbetning, ▽▽▽ = finbearbetning, ▽+▽▽▽ = båda.</li>
+      <li>X är alltid diameter. Z = 0 på planytan, minus in mot chucken.</li>
+      <li>Konstant skärhastighet (V m/min): varvtalet stiger när diametern minskar, upp till S1 i programhuvudet.</li>
+      <li>Varvtal = V × 1000 / (π × diameter). Ex: V 140 på Ø47 ≈ 948 varv/min.</li></ul>
+      <h3>Ärligt om tränaren</h3>
+      <p>Cyklerna följer ShopTurns fält och logik, men beräkningen är tränarens egen och inte Siemens kod. Vid minsta tvekan är maskinens egen simulering och provkörning i enkelblock facit.</p>
+    </div>`;
+    $('#sInfo').textContent = 'Hjälp';
+  }
+
+  // ------------------------------------------------------------ ritning
+  async function shrinkImage(file) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.82);
+  }
+  function toggleRitning(force) {
+    const el = $('#ritning'); const show = force != null ? force : el.hidden;
+    el.hidden = !show;
+    document.querySelector('[data-area="ritning"]').classList.toggle('on', show);
+    if (show) showRitning();
+  }
+  function showRitning() {
+    const r = prog().header.ritning;
+    $('#rtImg').src = r || ''; $('#rtImg').style.display = r ? '' : 'none'; $('#rtEmpty').style.display = r ? 'none' : '';
+  }
+  $('#rtClose').addEventListener('click', () => toggleRitning(false));
+  $('#rtZoom').addEventListener('click', () => $('#rtImg').classList.toggle('full'));
+  $('#rtDel').addEventListener('click', () => { prog().header.ritning = null; save(); showRitning(); });
+  $('#rtFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    prog().header.ritning = await shrinkImage(f);
+    if (!save()) prog().header.ritning = null;
+    showRitning();
+    if (S.area === 'pm') render();
+  });
+
+  // ------------------------------------------------------------ huvudritning
+  function render() {
+    const areaNames = { program: 'Program', machine: 'MANUELL', tools: 'Verktyg', pm: 'Prog.hant.', help: 'Hjälp' };
+    $('#sArea').textContent = areaNames[S.area];
+    $('#sProg').textContent = S.area === 'pm' ? 'Programhanterare' : S.area === 'tools' ? (S.tview === 'offsets' ? 'Nollpunktsförflyttning' : 'Verktygslista') : S.area === 'machine' ? 'RESET' : DB.current;
+    if (!S.alarm) { $('#sAlarm').textContent = S.area === 'program' ? 'M: Fastspännare 4: OK' : ''; $('#sAlarm').className = 'ok'; }
+    $('#sSubL').textContent = S.area === 'program' ? DB.current : S.area === 'machine' ? 'Operat' : '';
+    $('#sSubR').textContent = '';
+    document.querySelectorAll('#lkeys .hk').forEach((b) => b.classList.toggle('on', b.dataset.area === S.area || (b.dataset.area === 'ritning' && !$('#ritning').hidden)));
+
+    if (S.menuSelect) {
+      keys([
+        { t: 'Maskin', a: () => goArea('machine') }, null,
+        { t: 'Program', a: () => goArea('program') }, { t: 'Verktyg\nnollp.', a: () => goArea('tools') },
+        { t: 'Program-\nhanterare', a: () => goArea('pm') }, null,
+        { t: 'Hjälp', a: () => goArea('help') }, { t: 'Ritning', a: () => { S.menuSelect = false; toggleRitning(true); render(); } }], []);
+      updJog();
+      return;
+    }
+
+    if (S.area === 'program') {
+      if (S.view === 'list') { renderList(); keys(PROG_BOTTOM(), menuRight()); }
+      else if (S.view === 'form') {
+        renderForm();
+        keys(PROG_BOTTOM(), [null, S.form.isHeader ? null : { t: 'Verktyg', a: openToolPick }, null, null, null, null,
+          { t: 'Avbrott', cls: 'red', a: formCancel }, { t: '✓\nAnta', a: formAccept }]);
+      } else if (S.view === 'toolpick') {
+        renderToolPick();
+        keys(PROG_BOTTOM(), [null, null, null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.view = 'form'; render(); } }, { t: 'Till\nprogram', a: pickTool }]);
+      } else if (S.view === 'sim') {
+        if (!$('#simCv')) renderSim();
+        keys(PROG_BOTTOM(), simRight());
+      }
+    } else if (S.area === 'machine') {
+      renderMachine(); const [b, r] = machineKeys(); keys(b, r);
+    } else if (S.area === 'tools') {
+      renderTools(); const [b, r] = toolsKeys(); keys(b, r);
+    } else if (S.area === 'pm') {
+      renderPM(); const [b, r] = pmKeys(); keys(b, r);
+    } else if (S.area === 'help') {
+      renderHelp(); keys([], []);
+    }
+    updJog();
+  }
+
+  // tangentbord i programlistan
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { if (e.key === 'Escape') { e.target.blur(); recall(); } return; }
+    if (e.key === 'Escape') { recall(); return; }
+    if (S.area === 'program' && S.view === 'list' && !S.menuSelect) {
+      const n = prog().blocks.length + 1;
+      if (e.key === 'ArrowDown') { S.sel = Math.min(n, S.sel + 1); renderList(); e.preventDefault(); }
+      if (e.key === 'ArrowUp') { S.sel = Math.max(0, S.sel - 1); renderList(); e.preventDefault(); }
+      if (e.key === 'Enter') { openForm(); e.preventDefault(); }
+    }
+    if (S.area === 'program' && S.view === 'toolpick') {
+      if (e.key === 'ArrowDown') { S.toolSel = Math.min(DB.tools.length - 1, S.toolSel + 1); renderToolPick(); e.preventDefault(); }
+      if (e.key === 'ArrowUp') { S.toolSel = Math.max(0, S.toolSel - 1); renderToolPick(); e.preventDefault(); }
+      if (e.key === 'Enter') { pickTool(); e.preventDefault(); }
+    }
+  });
+
+  // ------------------------------------------------------------ skalning
+  function fit() {
+    const p = $('#panel');
+    const W = window.innerWidth, H = window.innerHeight;
+    const s = Math.min(W / 1120, H / 930);
+    p.style.transform = `scale(${s})`;
+    p.style.left = Math.max(0, (W - 1120 * s) / 2) + 'px';
+    p.style.top = Math.max(0, (H - 930 * s) / 2) + 'px';
+  }
+  window.addEventListener('resize', () => { fit(); if (S.view === 'form') drawFormGfx(); });
+  fit();
+  render();
+
+  window.__ST = { S, DB, render, press, goArea, getSim: () => sim, save }; // för prov
+})();

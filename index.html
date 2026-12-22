@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b2b2b">
+<title>Svarvtränaren</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="panel">
+    <div id="brand">
+      <span class="b-left">CNC</span>
+      <span class="b-3d">3D</span>
+      <span class="b-name">SVARVTRÄNAREN <i>840D-stil</i></span>
+      <span class="b-card">ShopTurn-övning</span>
+    </div>
+    <div id="mid">
+      <div id="lkeys">
+        <button class="hk" data-area="ritning">RITNING</button>
+        <button class="hk" data-area="machine"><b>M</b><br>MASKIN</button>
+        <button class="hk" data-area="program">PROGRAM</button>
+        <button class="hk" data-area="tools">VERKTYG<br>NOLLP.</button>
+        <button class="hk" data-area="pm">PROGRAM-<br>HANTER.</button>
+        <button class="hk small" data-area="help">HJÄLP</button>
+      </div>
+      <div id="screen">
+        <div id="sTop">
+          <div id="sArea">Program</div>
+          <div id="sTitle"><span id="sProg"></span><span id="sAlarm"></span></div>
+        </div>
+        <div id="sSub"><span id="sSubL"></span><span id="sSubR"></span></div>
+        <div id="sBody">
+          <div id="sMain"></div>
+          <div id="sRight"></div>
+        </div>
+        <div id="sInfo"></div>
+        <div id="sBottom"></div>
+      </div>
+      <div id="rkeys"></div>
+    </div>
+    <div id="bkeys"></div>
+    <div id="jog">
+      <div class="jg-title">Manuell körning</div>
+      <div class="jg-axes">
+        <button data-jog="X-">X −</button><button data-jog="X+">X +</button>
+        <button data-jog="Z-">Z −</button><button data-jog="Z+">Z +</button>
+      </div>
+      <div class="jg-inc">
+        <span>Steg</span>
+        <button data-inc="10">10</button><button data-inc="1">1</button><button data-inc="0.1">0,1</button>
+        <button data-inc="0.01">0,01</button><button data-inc="0.001">0,001</button>
+      </div>
+      <div class="jg-sp">
+        <button data-sp="M3">Spindel ↻</button><button data-sp="M5">Stopp</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="ritning" hidden>
+  <div class="rt-bar">
+    <b>Ritning</b>
+    <label class="rt-btn">Ladda upp bild<input type="file" id="rtFile" accept="image/*" hidden></label>
+    <button class="rt-btn" id="rtDel">Ta bort</button>
+    <button class="rt-btn" id="rtZoom">Zoom</button>
+    <button class="rt-btn" id="rtClose">Stäng ✕</button>
+  </div>
+  <div class="rt-body"><img id="rtImg" alt=""><div id="rtEmpty">Ingen ritning på det här programmet än. Ladda upp en bild på detaljens ritning (foto går bra).</div></div>
+</div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="hdrImg" accept="image/*" hidden>
+<script src="js/data.js"></script>
+<script src="js/cycles.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
