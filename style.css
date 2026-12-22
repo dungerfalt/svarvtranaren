@@ -385,3 +385,22 @@ body.mob .simspeed button, body.mobl .simspeed button { width: 30px; height: 28p
 .gvarn .gok { color: #146b1f; }
 body.mob .gedit textarea, body.mobl .gedit textarea { font-size: 13px; line-height: 18px; }
 body.mob .gnr, body.mobl .gnr { font-size: 11px; line-height: 18px; }
+
+/* sifferknappsats (pekskärm), som maskinens tangentbord */
+#numpad { display: none; }
+body.np #numpad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+#numpad button { height: 54px; border: 1px solid #6d685c; border-radius: 5px; background: linear-gradient(#f3efe2, #d6cfb6);
+  box-shadow: 0 3px 0 #7c7253; font: bold 22px Arial, sans-serif; color: #222; }
+#numpad button:active { transform: translateY(2px); box-shadow: 0 1px 0 #7c7253; }
+#numpad .np-f { background: linear-gradient(#e9eef5, #c3cfde); }
+#numpad .np-in { background: linear-gradient(#cfe0ff, #8fb2f0); font-size: 16px; }
+body.mob #numpad { order: 3; margin: 14px 16px 0; }
+body.mob.np #lkeys { display: none; }
+body.mob.np:not(.omr-maskin) #jog { display: none; }
+body.mobl.np #lkeys { display: none; }
+body.mobl #numpad { grid-column: 2; grid-row: 1; align-self: start; margin: 0 10px; gap: 5px; }
+body.mobl #numpad button { height: 46px; font-size: 18px; }
+body.mobl #numpad .np-in { font-size: 12px; }
+.frow.rubrik { min-height: 18px; color: #10233f; font-weight: bold; cursor: default; }
+input.npcur { background: #f39a52 !important; }
+input[readonly] { caret-color: transparent; }

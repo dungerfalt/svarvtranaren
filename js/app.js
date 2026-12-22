@@ -29,12 +29,14 @@
     DB.exempelSedda.push(n);
     if (!DB.programs[n]) DB.programs[n] = clone(D.EXEMPEL[n]);
   });
+  Object.values(DB.programs).forEach((p) => { if (p && p.header) C.normHeader(p.header); });
   function save() {
     try { localStorage.setItem(LS, JSON.stringify(DB)); return true; } catch (e) {
       setAlarm('Kunde inte spara: minnet i webbläsaren är fullt (för stor ritningsbild?).');
       return false;
     }
   }
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
   const OPTS = () => ({ rpar: DB.rpar || {}, programs: DB.programs });
   const prog = () => DB.programs[DB.current] || DB.programs[Object.keys(DB.programs)[0]];
 
@@ -283,7 +285,7 @@
   $('#kRecall').addEventListener('click', recall);
   $('#kMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
   $('#mRecall').addEventListener('click', recall);
-  document.querySelectorAll('#curs [data-c]').forEach((b) => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'OK') markOk(); else markMove(c); }));
+  document.querySelectorAll('#curs [data-c]').forEach((b) => b.addEventListener('click', () => padPress(b.dataset.c)));
   $('#mMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
   document.querySelectorAll('#lkeys .hk[data-area]').forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.area;
@@ -481,7 +483,7 @@
     rows.push(`<tr data-i="${p.blocks.length + 1}" class="${S.sel === p.blocks.length + 1 ? 'sel' : ''}"><td class="ic"><b style="font-size:10px">END</b></td><td class="n"></td><td class="nm">Programslut</td><td class="sym"></td><td class="tx">N=1</td></tr>`);
     $('#sMain').innerHTML = `<div class="plist"><table>${rows.join('')}</table></div>`;
     $('#sMain').querySelectorAll('tr').forEach((tr) => {
-      tr.addEventListener('click', () => { const i = +tr.dataset.i; if (i === S.sel && i > 0 && i <= prog().blocks.length && matchMedia('(pointer: coarse)').matches) { openForm(); return; } S.sel = i; renderList(); listInfo(); });
+      tr.addEventListener('click', () => { const i = +tr.dataset.i; if (i === S.sel && i <= prog().blocks.length && TOUCH) { openForm(); return; } S.sel = i; renderList(); listInfo(); });
       tr.addEventListener('dblclick', () => { S.sel = +tr.dataset.i; openForm(); });
     });
     const cur = $('#sMain').querySelector('tr.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
@@ -542,12 +544,13 @@
     const F = S.form, b = F.block, p = prog();
     const def = F.isHeader ? C.CYCLES.header : C.CYCLES[b.cyc];
     const fields = def.fields.filter((fd) => !fd.show || fd.show(b));
-    if (!S.fieldK || !fields.find((f) => f.k === S.fieldK)) S.fieldK = fields[0].k;
+    if (!S.fieldK || !fields.find((f) => f.k === S.fieldK && f.type !== 'rubrik')) S.fieldK = fields.find((f) => f.type !== 'rubrik').k;
     const strip = [`<div class="${F.isHeader ? 'cur' : ''}">P</div>`]
       .concat(p.blocks.map((x, i) => `<div class="${!F.isHeader && !F.isNew && F.index === i ? 'cur' : ''}">${icon(x).replace('width="22"', 'width="18"').replace('height="20"', 'height="16"')}</div>`))
       .concat(F.isNew ? ['<div class="cur">+</div>'] : []).concat(['<div>END</div>']).join('');
 
     const rows = fields.map((fd) => {
+      if (fd.type === 'rubrik') return `<div class="frow rubrik"><span class="fl" style="width:auto">${esc(fd.label)}</span></div>`;
       const cur = fd.k === S.fieldK ? 'cur' : '';
       const v = b[fd.k];
       let ctl = '', unit = fd.unit || '';
@@ -556,9 +559,9 @@
       else if (fd.type === 'toggle') { const o = fd.opts.find((x) => x[0] === v) || fd.opts[0]; ctl = `<span class="tog" data-k="${fd.k}">${esc(o[1])}</span>`; }
       else if (fd.type === 'pref') ctl = `<span class="tog" data-k="${fd.k}">${esc(v || '— välj program —')}</span>`;
       else if (fd.type === 'kref') ctl = `<span class="tog" data-k="${fd.k}">${esc(v || '— ingen kontur —')}</span>`;
-      else if (fd.type === 'vs') { ctl = `<input inputmode="decimal" data-k="V" value="${esc(v == null ? '' : String(v))}">`; unit = `<span class="click" data-vs="1">${b.vs === 'S' ? 'varv/min' : 'm/min'}</span>`; }
+      else if (fd.type === 'vs') { ctl = `<input inputmode="decimal" data-k="V" value="${esc(v == null ? '' : String(v))}">`; unit = `<span class="click" data-vs="1">${b.vs === 'S' ? 'v/min' : 'm/min'}</span>`; }
       else if (fd.type === 'image') ctl = `${v ? `<img src="${v}" alt="">` : ''}<button data-img="1">${v ? 'Byt' : 'Välj bild'}</button>${v ? '<button data-imgdel="1">Ta bort</button>' : ''}`;
-      const lbl = fd.type === 'vs' ? (b.vs === 'S' ? 'S' : 'V') : (fd.type === 'toggle' && fd.label && fd.label.length > 3 ? fd.label + ':' : (fd.label || ''));
+      const lbl = fd.type === 'vs' ? (b.vs === 'S' ? 'S' : 'V') : (fd.type === 'toggle' && fd.label && fd.label.length > 3 && !fd.label.endsWith(':') ? fd.label + ':' : (fd.label || ''));
       return `<div class="frow ${cur} ${fd.type === 'image' ? 'img' : ''}" data-row="${fd.k}"><span class="fl">${esc(lbl)}</span><span class="fv">${ctl}</span><span class="fu ${fd.type === 'vs' ? 'click' : ''}">${fd.type === 'vs' ? unit : esc(unit)}</span></div>`;
     }).join('');
 
@@ -582,18 +585,16 @@
       else if (e.target.closest('[data-vs]')) { b.vs = b.vs === 'S' ? 'V' : 'S'; renderForm(); }
       else if (e.target.closest('[data-img]')) { $('#hdrImg').click(); }
       else if (e.target.closest('[data-imgdel]')) { b.ritning = null; renderForm(); }
-      else { const inp = r.querySelector('input'); if (inp && e.target !== inp) inp.focus(); }
+      else { S.fresh = true; const inp = r.querySelector('input'); if (inp && e.target !== inp && !TOUCH) inp.focus(); }
     }));
     main.querySelectorAll('input[data-k]').forEach((inp) => {
-      inp.addEventListener('focus', () => { S.fieldK = inp.dataset.k; markField(); inp.select(); });
+      if (TOUCH) { inp.readOnly = true; inp.setAttribute('inputmode', 'none'); }
+      inp.addEventListener('focus', () => { S.fieldK = inp.dataset.k; S.fresh = true; markField(); if (!TOUCH) inp.select(); });
       inp.addEventListener('input', () => { const tv = inp.value.trim(); b[inp.dataset.k] = /^R\d+$/i.test(tv) ? tv.toUpperCase() : parseNum(tv); drawFormGfx(); });
       inp.addEventListener('blur', () => { const fd = fields.find((x) => x.k === inp.dataset.k); if (fd && fd.type === 'num') inp.value = fmtField(fd, b[inp.dataset.k]); });
       inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const all = [...main.querySelectorAll('input[data-k]')]; const i = all.indexOf(inp);
-          if (all[i + 1]) all[i + 1].focus(); else inp.blur();
-        }
+        if (e.key === 'Enter') { e.preventDefault(); fieldMove(1); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); fieldMove(e.key === 'ArrowDown' ? 1 : -1); }
       });
     });
     markField();
@@ -622,84 +623,169 @@
     S.form.block.ritning = url; renderForm();
   });
 
+  // Formulärets bild som på maskinen: ram med skalor, råämnet som kontur, stegets slutkontur och pilar.
+  function plotRam(c, W, Hh, zLo, zHi, xLo, xHi) {
+    const L = 46, B = 30, T = 8, R = 10;
+    c.fillStyle = '#dfe6ef'; c.fillRect(0, 0, W, Hh);
+    const pw = W - L - R, ph = Hh - T - B;
+    const sc = Math.min(pw / (zHi - zLo), ph / (xHi - xLo));
+    const zc = (zLo + zHi) / 2, xc = (xLo + xHi) / 2;
+    const ox = L + pw / 2 - zc * sc, oy = T + ph / 2 + xc * sc;
+    const X = (z) => ox + z * sc, Y = (x) => oy - x * sc;
+    const z0 = zc - pw / 2 / sc, z1 = zc + pw / 2 / sc, x0 = xc - ph / 2 / sc, x1 = xc + ph / 2 / sc;
+    c.fillStyle = '#e9eef5'; c.fillRect(L, T, pw, ph);
+    c.strokeStyle = '#222'; c.lineWidth = 1; c.strokeRect(L + 0.5, T + 0.5, pw, ph);
+    c.fillStyle = '#111'; c.font = '11px "Lucida Console", monospace';
+    const sz = niceStep((z1 - z0) / 4), sx = niceStep((x1 - x0) / 5);
+    const fz = (v, st) => (st >= 10 ? Math.round(v).toString() : v.toFixed(1));
+    for (let z = Math.ceil(z0 / sz) * sz; z <= z1 + 1e-9; z += sz) { const px = X(z); c.fillRect(px, T + ph, 1, 4); const t = fz(z, sz); c.fillText(t, px - c.measureText(t).width / 2, T + ph + 15); }
+    for (let x = Math.ceil(x0 / sx) * sx; x <= x1 + 1e-9; x += sx) { const py = Y(x); c.fillRect(L - 4, py, 4, 1); c.fillText(fz(x, sx), 2, py + 4); }
+    c.font = '10px Arial'; c.fillText('Xø', 4, Hh - 14); c.fillText('Z', 22, Hh - 3);
+    c.beginPath(); c.moveTo(10, Hh - 22); c.lineTo(10, Hh - 6); c.lineTo(22, Hh - 6); c.stroke();
+    c.save(); c.beginPath(); c.rect(L + 1, T + 1, pw - 1, ph - 1); c.clip();
+    return { X, Y, sc, restore: () => c.restore() };
+  }
+  function pil(c, x1, y1, x2, y2, farg) {
+    const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+    if (L < 2) return;
+    c.strokeStyle = farg; c.fillStyle = farg; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - 8 * Math.cos(a - 0.4), y2 - 8 * Math.sin(a - 0.4)); c.lineTo(x2 - 8 * Math.cos(a + 0.4), y2 - 8 * Math.sin(a + 0.4)); c.closePath(); c.fill();
+  }
   function drawFormGfx() {
     const cv = $('#fCv'); if (!cv || !S.form) return;
-    const box = cv.parentElement.getBoundingClientRect();
-    const scaleFix = box.width / cv.parentElement.offsetWidth || 1;
+    if (!S.form.isHeader && S.form.block.cyc === 'kontur') return;
     cv.width = Math.round(cv.parentElement.offsetWidth); cv.height = Math.round(cv.parentElement.offsetHeight);
-    void scaleFix;
     const c = cv.getContext('2d'); const W = cv.width, Hh = cv.height;
     const F = S.form; const p = prog();
-    const H = F.isHeader ? F.block : p.header;
-    c.fillStyle = '#e7edf4'; c.fillRect(0, 0, W, Hh);
+    const H = C.normHeader(Object.assign({}, F.isHeader ? F.block : p.header));
     const ok = (v) => typeof v === 'number' && isFinite(v);
-    if (![H.XA, H.ZA, H.ZI, H.ZB].every(ok)) return;
+    if (![H.XA, H.ZA, H.ZI, H.ZB].every(ok)) { c.fillStyle = '#dfe6ef'; c.fillRect(0, 0, W, Hh); return; }
+    const rIn = H.amne === 'ror' ? (H.XI || 0) : 0;
 
-    let path = null;
-    if (!F.isHeader && (C.CYCLES[F.block.cyc].path || ['rak', 'cirm', 'cirr'].includes(F.block.cyc))) {
-      try {
-        const prev = p.blocks.slice(0, F.index);
-        const full = C.buildPath({ header: H, blocks: prev.concat([F.block]) }, DB.tools, OPTS());
-        const me = prev.length;
-        path = { moves: full.moves.filter((m) => m.block === me), warnings: full.warnings.filter((w) => w.block === me) };
-      } catch (e) { path = null; }
+    if (F.isHeader) {
+      // hela råämnet, båda halvorna, streckat
+      const zLen = Math.max(10, H.ZA - H.ZI), m = Math.max(zLen, H.XA) * 0.35;
+      const g = plotRam(c, W, Hh, Math.min(H.ZI, H.ZB) - m, Math.max(H.ZA, 0) + m, -H.XA - m, H.XA + m);
+      const hatch = (xa, xb) => {
+        const x1 = g.X(H.ZI), x2 = g.X(H.ZA), y1 = g.Y(xb), y2 = g.Y(xa);
+        c.save(); c.beginPath(); c.rect(x1, y1, x2 - x1, y2 - y1); c.clip();
+        c.strokeStyle = '#c33'; c.lineWidth = 0.8;
+        for (let i = -Hh; i < W; i += 6) { c.beginPath(); c.moveTo(i, y2); c.lineTo(i + (y2 - y1), y1); c.stroke(); }
+        c.restore(); c.strokeStyle = '#c22'; c.lineWidth = 1.2; c.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      };
+      hatch(rIn, H.XA); hatch(-H.XA, -rIn);
+      c.strokeStyle = '#555'; c.setLineDash([12, 3, 2, 3]); c.beginPath(); c.moveTo(0, g.Y(0)); c.lineTo(W, g.Y(0)); c.stroke();
+      c.beginPath(); c.moveTo(g.X(0), 0); c.lineTo(g.X(0), Hh); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = '#1f2c86'; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(g.X(H.ZB), g.Y(H.XA + 12)); c.lineTo(g.X(H.ZB), g.Y(-H.XA - 12)); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#1f2c86'; c.font = '10px Arial'; c.fillText('ZB', g.X(H.ZB) + 3, g.Y(H.XA + 8));
+      g.restore();
+      return;
     }
-    // utsnitt: zooma på stegets rörelser (som på maskinen), annars hela ämnet
-    let zLo = Math.max(H.ZA - H.ZI, H.ZB - 5), zHi = H.ZA + 4, rHi = H.XA / 2 + 4, rLo = 0;
-    const zSafe = H.ZA + (H.ZRA || 1);
-    if (path && path.moves.length) {
-      let a = Infinity, b = -Infinity, c1 = Infinity, d1 = -Infinity;
-      path.moves.forEach((m) => {
-        if (m.rapid && (m.z > zSafe + 0.01 || m.x > H.XA + 4 * (H.SC || 1) + 0.01)) return;
-        [[m.z0, m.x0], [m.z, m.x]].forEach(([z, x]) => { if (z > zSafe + 0.01) return; a = Math.min(a, z); b = Math.max(b, z); c1 = Math.min(c1, x / 2); d1 = Math.max(d1, x / 2); });
-      });
-      if (isFinite(a)) {
-        const mz = Math.max(2, (b - a) * 0.25), mr = Math.max(2, (d1 - c1) * 0.35);
-        zLo = a - mz; zHi = Math.max(b, H.ZA) + mz; rLo = Math.max(0, c1 - mr); rHi = d1 + mr;
-        if (rHi - rLo < 8) { const m = (rHi + rLo) / 2; rLo = Math.max(0, m - 4); rHi = rLo + 8; }
-      }
-    }
-    const pad = 46;
-    const sc = Math.min((W - pad - 14) / (zHi - zLo), (Hh - pad - 14) / (rHi - rLo));
-    const ox = pad + (W - pad - 14 - (zHi - zLo) * sc) / 2 - zLo * sc;
-    const oy = Hh - pad + rLo * sc;
-    c.save(); c.beginPath(); c.rect(pad, 4, W - pad - 4, Hh - pad - 4); c.clip();
-    const X = (z) => ox + z * sc, Y = (r) => oy - r * sc;
-    // ämne
-    const rIn = H.amne === 'ror' ? (H.XI || 0) / 2 : 0;
-    c.fillStyle = '#d3dbe6';
-    c.fillRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
-    c.strokeStyle = '#59677a'; c.lineWidth = 1;
-    c.strokeRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
-    // chuck
-    c.fillStyle = '#1f2c86';
-    c.fillRect(X(H.ZB - 25), Y(H.XA / 2 + 12), 25 * sc, 12 * sc);
-    c.restore();
-    // axlar
-    c.strokeStyle = '#333'; c.beginPath(); c.moveTo(pad, Hh - pad); c.lineTo(W - 8, Hh - pad); c.moveTo(pad, Hh - pad); c.lineTo(pad, 8); c.stroke();
-    c.fillStyle = '#123'; c.font = '11px monospace';
-    const stepZ = niceStep((zHi - zLo) / 5), stepR = niceStep((rHi - rLo) / 4);
-    for (let z = Math.ceil(zLo / stepZ) * stepZ; z <= zHi; z += stepZ) { c.fillRect(X(z), Hh - pad, 1, 4); c.fillText(z.toFixed(1), X(z) - 14, Hh - pad + 16); }
-    for (let r = Math.ceil(rLo / stepR) * stepR; r <= rHi; r += stepR) { c.fillRect(pad - 4, Y(r), 4, 1); c.fillText((2 * r).toFixed(1), 4, Y(r) + 4); }
-    c.fillText('Xø', pad - 30, 14); c.fillText('Z', W - 16, Hh - pad - 6);
-    // nollpunktslinje
-    c.setLineDash([3, 3]); c.strokeStyle = '#777'; c.beginPath(); c.moveTo(X(0), oy); c.lineTo(X(0), 10); c.stroke(); c.setLineDash([]);
-    c.save(); c.beginPath(); c.rect(pad, 4, W - pad - 4, Hh - pad - 4); c.clip();
-    if (path) {
-      path.moves.forEach((m) => {
-        c.strokeStyle = m.rapid ? '#d22' : '#0a8a32'; c.setLineDash(m.rapid ? [4, 3] : []); c.lineWidth = m.rapid ? 1 : 1.4;
-        c.beginPath(); c.moveTo(X(m.z0), Y(m.x0 / 2)); c.lineTo(X(m.z), Y(m.x / 2)); c.stroke();
-      });
+
+    // slutkontur (finbearbetning) + grovområde
+    let fin = null, all = null, warns = [];
+    const b = F.block;
+    try {
+      const prev = p.blocks.slice(0, F.index);
+      const me = prev.length;
+      const fb = Object.assign({}, b); if (fb.bearb) fb.bearb = 'fin';
+      const r1 = C.buildPath({ header: H, blocks: prev.concat([fb]) }, DB.tools, OPTS());
+      fin = r1.moves.filter((m) => m.block === me);
+      const r2 = C.buildPath({ header: H, blocks: prev.concat([b]) }, DB.tools, OPTS());
+      all = r2.moves.filter((m) => m.block === me);
+      warns = r2.warnings.filter((w) => w.block === me);
+    } catch (e) { fin = []; all = []; }
+    const zSafe = Math.max(H.ZRA, H.ZA + 0.5);
+    let zA = Infinity, zB = -Infinity, xA = Infinity, xB = -Infinity;
+    const inc = (z, x) => { zA = Math.min(zA, z); zB = Math.max(zB, z); xA = Math.min(xA, x); xB = Math.max(xB, x); };
+    const ute = (z, x) => z > zSafe + 0.01 || x > H.XA + 4 * (H.SC || 1) + 0.01;
+    (all || []).forEach((m) => { if (m.rapid && (ute(m.z, m.x) || ute(m.z0, m.x0))) return; inc(m.z0, m.x0); inc(m.z, m.x); });
+    ['X0', 'X1', 'X'].forEach((k) => { if (ok(b[k])) xB = Math.max(xB, b[k]), xA = Math.min(xA, b[k]); });
+    ['Z0', 'Z1', 'Z'].forEach((k) => { if (ok(b[k])) zB = Math.max(zB, b[k]), zA = Math.min(zA, b[k]); });
+    if (!isFinite(zA)) { zA = H.ZI; zB = H.ZA; xA = 0; xB = H.XA; }
+    const mz = Math.max(3, (zB - zA) * 0.3), mx = Math.max(6, (xB - xA) * 0.35);
+    const g = plotRam(c, W, Hh, zA - mz, zB + mz, Math.max(-2, xA - mx), xB + mx);
+    // råämnet: tunn kontur (övre halvan)
+    c.strokeStyle = '#333'; c.lineWidth = 1;
+    c.strokeRect(g.X(H.ZI), g.Y(H.XA), (H.ZA - H.ZI) * g.sc, (H.XA - rIn) * g.sc);
+    c.strokeStyle = '#777'; c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(g.X(0), 0); c.lineTo(g.X(0), Hh); c.stroke(); c.setLineDash([]);
+    // grovningens område (streckat rött)
+    if (ok(b.X0) && ok(b.X1) && ok(b.Z0) && ok(b.Z1) && b.cyc !== 'gang') {
+      c.strokeStyle = '#d33'; c.setLineDash([4, 3]); c.lineWidth = 1;
+      c.strokeRect(g.X(Math.min(b.Z0, b.Z1)), g.Y(Math.max(b.X0, b.X1)), Math.abs(b.Z0 - b.Z1) * g.sc, Math.abs(b.X0 - b.X1) * g.sc);
       c.setLineDash([]);
-      c.restore();
-      if (path.warnings.length) {
-        c.fillStyle = '#b00'; c.font = 'bold 12px Arial';
-        path.warnings.slice(0, 3).forEach((w, i) => c.fillText('⚠ ' + w.msg.replace(/^N\d+ [^:]+: /, ''), pad + 4, 18 + i * 16));
-      }
     }
+    // slutkontur
+    const feed = (fin || []).filter((m) => !m.rapid && !m.exit);
+    c.strokeStyle = '#000'; c.lineWidth = 1.8;
+    feed.forEach((m) => { c.beginPath(); c.moveTo(g.X(m.z0), g.Y(m.x0)); c.lineTo(g.X(m.z), g.Y(m.x)); c.stroke(); });
+    // pilar: röd = framkörning/start, grön = bearbetningens riktning
+    if (feed.length) {
+      const f0 = feed[0];
+      const appr = (fin || []).filter((m) => m.rapid && m.t0 <= f0.t0).pop();
+      if (appr) pil(c, g.X(appr.z0 + (appr.z - appr.z0) * 0.4), g.Y(appr.x0 + (appr.x - appr.x0) * 0.4), g.X(appr.z), g.Y(appr.x), '#d11');
+      const mid = feed[Math.floor(feed.length / 2)];
+      const dz = mid.z - mid.z0, dx = mid.x - mid.x0, L = Math.hypot(g.sc * dz, g.sc * dx) || 1;
+      const ux = (g.sc * dz) / L, uy = -(g.sc * dx) / L;
+      const cx = g.X((mid.z + mid.z0) / 2), cy = g.Y((mid.x + mid.x0) / 2);
+      pil(c, cx - ux * 14 - uy * 8, cy - uy * 14 + ux * 8, cx + ux * 14 - uy * 8, cy + uy * 14 + ux * 8, '#1a9a3a');
+    }
+    g.restore();
+    if (warns.length) { c.fillStyle = '#b00'; c.font = 'bold 12px Arial'; warns.slice(0, 3).forEach((w, i) => c.fillText('⚠ ' + w.msg.replace(/^N\d+ [^:]+: /, ''), 52, 22 + i * 16)); }
   }
   function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const n = x / p; return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p; }
 
+
+  // ------------------------------------------------------------ pilar genom fälten + sifferknappsats
+  const iForm = () => S.area === 'program' && S.view === 'form' && S.form;
+  function fieldRows() { return [...document.querySelectorAll('#sMain .frow[data-row]')]; }
+  function fieldMark() { if (S.form && !S.form.isHeader && S.form.block.cyc === 'kontur') markC(); else markField(); const r = fieldRows().find((x) => x.dataset.row === S.fieldK); if (r) r.scrollIntoView({ block: 'nearest' }); if (r && !TOUCH) { const i = r.querySelector('input'); if (i) i.focus(); else if (document.activeElement) document.activeElement.blur(); } }
+  function fieldMove(d) {
+    const rows = fieldRows(); if (!rows.length) return;
+    let i = rows.findIndex((r) => r.dataset.row === S.fieldK);
+    i = Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i + d)));
+    S.fieldK = rows[i].dataset.row; S.fresh = true; fieldMark();
+  }
+  function fieldToggle() {
+    const r = fieldRows().find((x) => x.dataset.row === S.fieldK); if (!r) return;
+    const t = r.querySelector('.tog, .tool, [data-vs]'); if (t) t.click();
+  }
+  let lastInput = null;
+  document.addEventListener('pointerdown', (e) => { const i = e.target.closest && e.target.closest('#sMain input'); if (i && !i.closest('.dlg') && !i.closest('.tlist')) { lastInput = i; if (TOUCH) { i.readOnly = true; i.setAttribute('inputmode', 'none'); } S.fresh = true; document.querySelectorAll('#sMain input.npcur').forEach((x) => x.classList.remove('npcur')); i.classList.add('npcur'); } }, true);
+  function numTarget() {
+    if (iForm()) return document.querySelector(`#sMain input[data-k="${S.fieldK}"]`);
+    return lastInput && document.body.contains(lastInput) ? lastInput : null;
+  }
+  function numKey(k) {
+    const inp = numTarget();
+    if (k === 'INPUT') {
+      if (inp) { inp.dispatchEvent(new Event('change')); inp.dispatchEvent(new Event('blur')); }
+      if (iForm()) fieldMove(1);
+      return;
+    }
+    if (!inp) { if (iForm()) setMsg('Det här fältet växlas med ◀ ▶ (eller tryck i fältet).'), markField(); return; }
+    let v = S.fresh ? '' : inp.value;
+    S.fresh = false;
+    if (k === '⌫') v = v.slice(0, -1);
+    else if (k === '-') v = v.startsWith('-') ? v.slice(1) : '-' + v;
+    else if (k === '.') { if (!v.includes('.')) v = (v === '' || v === '-' ? v + '0' : v) + '.'; }
+    else if (k === 'R') v = 'R';
+    else v += k;
+    inp.value = v;
+    inp.dispatchEvent(new Event('input'));
+  }
+  document.querySelectorAll('#numpad [data-n]').forEach((b) => b.addEventListener('click', () => numKey(b.dataset.n)));
+  function padPress(c) {
+    if (iForm() && !S.mark) {
+      if (c === 'U') return fieldMove(-1);
+      if (c === 'D') return fieldMove(1);
+      if (c === 'L' || c === 'R') return fieldToggle();
+      if (c === 'OK') return numKey('INPUT');
+    }
+    if (c === 'OK') markOk(); else markMove(c);
+  }
 
   // ------------------------------------------------------------ kontureditor
   const EL_NAMN = { Z: 'Rak Z', X: 'Rak X', XZ: 'Rak XZ', cirkel: 'Cirkel' };
@@ -772,15 +858,18 @@
     const main = $('#sMain');
     main.querySelectorAll('.fstrip [data-el]').forEach((d) => d.addEventListener('click', () => { F.elSel = +d.dataset.el; S.fieldK = null; renderContour(); }));
     const target = (scope) => (scope === 'k' ? k : k.el[F.elSel]);
+    main.querySelectorAll('.frow[data-row]').forEach((r) => r.addEventListener('click', (e) => { if (e.target.closest('.tog')) return; S.fieldK = r.dataset.row; S.fresh = true; markC(); const i = r.querySelector('input'); if (i && !TOUCH && e.target !== i) i.focus(); }));
     main.querySelectorAll('input[data-k]').forEach((el) => {
-      el.addEventListener('focus', () => { S.fieldK = el.dataset.k; markC(); el.select(); });
+      if (TOUCH) { el.readOnly = true; el.setAttribute('inputmode', 'none'); }
+      el.addEventListener('focus', () => { S.fieldK = el.dataset.k; S.fresh = true; markC(); if (!TOUCH) el.select(); });
       el.addEventListener('input', () => {
         const o = target(el.dataset.scope);
         o[el.dataset.k] = el.dataset.k === 'namn' ? el.value : parseNum(el.value);
         drawContourGfx();
       });
       el.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') { ev.preventDefault(); const all = [...main.querySelectorAll('input[data-k]')]; const i = all.indexOf(el); if (all[i + 1]) all[i + 1].focus(); else el.blur(); }
+        if (ev.key === 'Enter') { ev.preventDefault(); fieldMove(1); }
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); ev.stopPropagation(); fieldMove(ev.key === 'ArrowDown' ? 1 : -1); }
       });
     });
     main.querySelectorAll('.tog[data-k]').forEach((el) => el.addEventListener('click', () => {
@@ -816,7 +905,7 @@
     let cp; try { cp = C.contourPoints(k); } catch (e) { return; }
     const P = cp.pts.filter((q) => isFinite(q.z) && isFinite(q.r));
     let zLo = Math.min(H.ZA - 5, ...P.map((q) => q.z)) - 3, zHi = Math.max(H.ZA, ...P.map((q) => q.z)) + 4;
-    zLo = Math.max(zLo, H.ZA - H.ZI - 2);
+    zLo = Math.max(zLo, H.ZI - 2);
     const rHi = Math.max(H.XA / 2, ...P.map((q) => q.r)) + 4;
     const pad = 46;
     const sc = Math.min((W - pad - 14) / (zHi - zLo), (Hh - pad - 14) / rHi);
@@ -824,8 +913,8 @@
     const X = (z) => ox + z * sc, Y = (r) => oy - r * sc;
     c.fillStyle = '#d0d8e3'; c.strokeStyle = '#7d8aa0';
     const rIn = H.amne === 'ror' ? (H.XI || 0) / 2 : 0;
-    c.fillRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
-    c.strokeRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
+    c.fillRect(X(H.ZI), Y(H.XA / 2), (H.ZA - H.ZI) * sc, (H.XA / 2 - rIn) * sc);
+    c.strokeRect(X(H.ZI), Y(H.XA / 2), (H.ZA - H.ZI) * sc, (H.XA / 2 - rIn) * sc);
     c.strokeStyle = '#333'; c.beginPath(); c.moveTo(pad, oy); c.lineTo(W - 8, oy); c.moveTo(pad, oy); c.lineTo(pad, 8); c.stroke();
     c.fillStyle = '#123'; c.font = '11px monospace';
     const stZ = niceStep((zHi - zLo) / 5), stR = niceStep(rHi / 4);
@@ -1433,6 +1522,7 @@
     $('#sSubL').textContent = S.area === 'program' ? DB.current : S.area === 'machine' ? 'Operat' : '';
     $('#sSubR').textContent = '';
     document.body.classList.toggle('omr-maskin', S.area === 'machine');
+    document.body.classList.toggle('np', TOUCH && ((S.area === 'program' && S.view === 'form') || (S.area === 'machine' && S.mview !== 'manual')));
     document.querySelectorAll('#lkeys .hk').forEach((b) => b.classList.toggle('on', b.dataset.area === S.area || (b.dataset.area === 'ritning' && !$('#ritning').hidden)));
 
     if (S.menuSelect) {
@@ -1479,6 +1569,7 @@
   // tangentbord i programlistan
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { if (e.key === 'Escape') { e.target.blur(); recall(); } return; }
+    if (!S.mark && iForm() && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); padPress({ ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[e.key]); return; }
     if (S.mark || e.key === 'Tab') {
       const d = { ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D', Tab: 'R' }[e.key];
       if (d) { e.preventDefault(); e.stopImmediatePropagation(); markMove(d); return; }

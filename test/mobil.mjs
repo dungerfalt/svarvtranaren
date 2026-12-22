@@ -33,22 +33,27 @@ try {
   await send('Page.navigate', { url }); await sleep(1200);
   await ev(`localStorage.clear(); location.reload(); 1`); await sleep(1200);
 
-  const mob = async (w, h, tag) => {
-    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2.6, mobile: true });
-    await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-    await ev(`dispatchEvent(new Event('resize')); __ST.goArea('program'); 1`); await sleep(400); await shot(tag + '-1-lista');
-    await ev(`__ST.S.sel=2; __ST.render(); document.querySelector('.plist tr.sel').click(); 1`); await sleep(400); await shot(tag + '-2-form');
-    await ev(`__ST.press('r',6); __ST.press('b',6); 1`); await sleep(500);
-    await ev(`(()=>{const s=__ST.getSim(); s.step(40); s.draw(); s.emit(); return 1})()`); await sleep(200); await shot(tag + '-3-sim');
-    await ev(`__ST.press('r',7); __ST.goArea('machine'); __ST.press('b',2); 1`); await sleep(400); await shot(tag + '-4-maskin');
-    await ev(`__ST.goArea('pm'); __ST.press('r',0); 1`); await sleep(300); await shot(tag + '-5-pm-nytt');
-    await ev(`__ST.press('r',0); 1`); await sleep(300);
-    await ev(`document.querySelector('#dlgIn').value='MIN_BUSSNING'; __ST.press('r',7); 1`); await sleep(400); await shot(tag + '-6-nytt-huvud');
-    console.log(tag, 'program nu', await ev(`__ST.DB.current + ' vy ' + __ST.S.view + ' ' + document.body.className`));
-    await ev(`__ST.press('r',7); delete __ST.DB.programs.MIN_BUSSNING; __ST.DB.current='ECCENTRIC_R200_D35'; __ST.save(); 1`);
-  };
-  await mob(412, 915, 'stående');
-  await mob(915, 412, 'liggande');
+  await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2.6, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await send('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' });
+  await ev(`location.reload(); 1`); await sleep(1500);
+  console.log('pekskärm:', await ev(`matchMedia('(pointer: coarse)').matches`));
+  await ev(`__ST.DB.current='OVNING_1_BUSSNING'; __ST.goArea('program'); __ST.S.sel=3; __ST.render(); __ST.S.sel=3; document.querySelector('.plist tr.sel').click(); 1`); await sleep(500);
+  await shot('m1-form-knappsats');
+  // pil ned 6 gånger -> X1, skriv 48, INPUT
+  for (let i = 0; i < 6; i++) await ev(`document.querySelector('#curs [data-c="D"]').click(); 1`);
+  console.log('fält efter 6 ▼:', await ev(`__ST.S.fieldK`));
+  await ev(`for (const k of ['4','8','INPUT']) document.querySelector('#numpad [data-n="'+k+'"]').click(); 1`); await sleep(300);
+  console.log('X1 =', await ev(`__ST.S.form.block.X1`), ' nästa fält:', await ev(`__ST.S.fieldK`), ' readonly:', await ev(`document.querySelector('#sMain input[data-k="X1"]').readOnly`));
+  await ev(`document.querySelector('#curs [data-c="U"]').click(); document.querySelector('#curs [data-c="U"]').click(); document.querySelector('#curs [data-c="U"]').click(); 1`);
+  console.log('fält:', await ev(`__ST.S.fieldK`)); await ev(`document.querySelector('#curs [data-c="R"]').click(); 1`);
+  console.log('lage efter ▶:', await ev(`__ST.S.form.block.lage + ' / ' + __ST.S.form.block.sida`));
+  await shot('m2-efter-pilar');
+  await ev(`__ST.press('r',6); __ST.S.sel=0; __ST.render(); document.querySelector('.plist tr.sel').click(); 1`); await sleep(500);
+  await shot('m3-programhuvud');
+  await send('Emulation.setDeviceMetricsOverride', { width: 915, height: 412, deviceScaleFactor: 2.6, mobile: true });
+  await ev(`dispatchEvent(new Event('resize')); 1`); await sleep(600); await shot('m4-liggande-huvud');
+  await ev(`__ST.press('r',6); __ST.goArea('machine'); __ST.press('b',2); 1`); await sleep(400); await shot('m5-liggande-maskin');
   console.log('FEL:', logs.length ? logs.join('\n') : 'inga');
 } catch (e) { console.error('PROVET FÖLL', e); console.log(logs.join('\n')); process.exitCode = 1; }
 finally { try { ws && ws.close(); } catch (e) {} proc.kill(); }

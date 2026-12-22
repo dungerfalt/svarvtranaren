@@ -28,9 +28,9 @@
     num('Z0', 'Z0', 'ABS', 'Start i Z. Oftast planytan, 0. Vid plan: ämnets framkant (övermått).'),
     num('X1', 'X1', 'ABS', 'Slutdiameter, det mått detaljen ska få. Vid plan: hur långt in mot centrum (under 0 = förbi centrum).'),
     num('Z1', 'Z1', 'ABS', 'Slut i Z. Längs: hur långt in ansatsen går (minus = mot chucken). Plan: den färdiga planytan.'),
-    num('D', 'D', 'mm', 'Största skärdjup per grovskär. Längs: radiellt. Plan: i Z. Cykeln delar upp i lika stora skär.', { show: isRough }),
-    num('UX', 'UX', 'mm', 'Finbearbetningsmån i X som grovningen lämnar kvar (i tränaren: per sida).', { show: isRough }),
-    num('UZ', 'UZ', 'mm', 'Finbearbetningsmån i Z som grovningen lämnar kvar.', { show: isRough }),
+    num('D', 'D', 'INK', 'Största skärdjup per grovskär. Längs: radiellt. Plan: i Z. Cykeln delar upp i lika stora skär.', { show: isRough }),
+    num('UX', 'UX', 'INK', 'Finbearbetningsmån i X som grovningen lämnar kvar (i tränaren: per sida).', { show: isRough }),
+    num('UZ', 'UZ', 'INK', 'Finbearbetningsmån i Z som grovningen lämnar kvar.', { show: isRough }),
     ...(med2 ? [
       num('FS1', 'FS1', '', 'Fas i första hörnet: vid Z0 på slutdiametern X1 (framkanten).', { show: b => b.lage === 'längs' }),
       num('R2', 'R2', '', 'Radie i inre hörnet, där X1 möter ansatsen vid Z1.', { show: b => b.lage === 'längs' }),
@@ -42,20 +42,25 @@
     header: {
       name: 'Programhuvud',
       fields: [
-        tog('G', '0-pkt.ff', [['G54', 'G54'], ['G55', 'G55'], ['G56', 'G56'], ['G57', 'G57']], 'Vilken nollpunktsförflyttning programmet använder. Den sätts i Maskin → 0-pkt operat.'),
-        tog('amne', 'Ämne', [['cyl', 'Cylinder'], ['ror', 'Rör']], 'Ämnets form: massiv cylinder eller rör (med hål).'),
-        num('XA', 'XA', 'ABS', 'Ämnets ytterdiameter.'),
+        tog('G', 'NF', [['G54', '1   G54'], ['G55', '2   G55'], ['G56', '3   G56'], ['G57', '4   G57']], 'Nollpunktsförflyttning (NF) som programmet använder. Den sätts i Maskin → 0-pkt operat.', { unit: 'mm' }),
+        tog('amne', 'Råämne', [['cyl', 'Cylinder'], ['ror', 'Rör']], 'Tryck för att växla. Råämnets form: massiv cylinder eller rör.'),
+        num('XA', 'XY', 'ABS', 'Råämnets ytterdiameter.'),
         num('XI', 'XI', 'ABS', 'Rörets innerdiameter (hålet).', { show: h => h.amne === 'ror' }),
-        num('ZA', 'ZA', 'ABS', 'Ämnets framkant. 1 betyder 1 mm övermått framför planytan (Z0).'),
-        num('ZI', 'ZI', 'ink', 'Ämnets längd, räknat bakåt från ZA.'),
-        num('ZB', 'ZB', 'ABS', 'Chuckbackarnas framkant. Längre in än så kan verktyget inte gå.'),
-        num('XRA', 'XRA', 'ink', 'Återdrag i X utanför ämnet mellan stegen (radiellt).'),
-        num('ZRA', 'ZRA', 'ink', 'Återdrag i Z framför ämnet mellan stegen.'),
+        num('ZA', 'ZY', 'ABS', 'Råämnets framkant i Z. 1.000 betyder 1 mm övermått framför planytan (Z0).'),
+        num('ZI', 'ZI', 'ABS', 'Råämnets bakre ände i Z (ABS), t.ex. -36.300.'),
+        num('ZB', 'ZB', 'ABS', 'Bearbetningsmått: hur långt in i Z det får bearbetas (chuckbackarnas framkant).'),
+        tog('ater', 'Återgång', [['enkel', 'enkel'], ['utokad', 'utökad']], 'Tryck för att växla. Hur verktyget drar sig tillbaka mellan stegen. Tränaren använder samma återdrag i båda lägena.'),
+        num('XRA', 'XÅY', 'INK', 'Återdrag i X utanför råämnet mellan stegen (INK, räknat från råämnets yta).'),
+        num('ZRA', 'ZÅY', 'ABS', 'Återdragsplan i Z (ABS). Mellan stegen åker verktyget hit framför detaljen.'),
+        tog('dubb', 'Dubbdocka', [['nej', 'Nej'], ['ja', 'Ja']], 'Tryck för att växla. Om dubbdockan används. Tränaren ritar ingen dubbdocka.'),
+        tog('vtp', 'VT-växelpkt', [['WKS', 'WKS'], ['MKS', 'MKS']], 'Tryck för att växla. WKS = verktygsväxlingspunkten anges mot nollpunkten. MKS = mot maskinens nollpunkt (i tränaren räknas den som WKS).'),
         num('XT', 'XT', 'ABS', 'Verktygsväxlingspunkt X (diameter). Hit åker revolvern innan den byter verktyg.'),
         num('ZT', 'ZT', 'ABS', 'Verktygsväxlingspunkt Z.'),
-        num('SC', 'SC', '', 'Säkerhetsavstånd. Snabbgången stannar så här långt från materialet innan matningen tar över.'),
-        num('S1', 'S1', 'varv/min', 'Högsta tillåtna spindelvarvtal. Konstant skärhastighet (V) tar aldrig mer än så här, viktigt vid plansvarvning mot centrum.'),
-        { k: 'ritning', label: 'Ritning', type: 'image', help: 'Bild på detaljens ritning. Visas med knappen RITNING till vänster om skärmen.' },
+        { k: '_sc', label: 'Säkerhetsavstånd:', type: 'rubrik' },
+        num('SC', 'SC', 'INK', 'Säkerhetsavstånd. Snabbgången stannar så här långt från materialet innan matningen tar över.'),
+        { k: '_s', label: 'Varvtalsgränser', type: 'rubrik' },
+        num('S1', 'S', 'v/min', 'Högsta tillåtna spindelvarvtal. Konstant skärhastighet tar aldrig mer än så här, viktigt vid plansvarvning mot centrum.'),
+        { k: 'ritning', label: 'Ritning', type: 'image', help: 'Bild på detaljens ritning. Visas med knappen RITNING.' },
       ],
       summary: () => '',
     },
@@ -80,9 +85,9 @@
         num('V2', 'FS2/R2', 'mm', 'Fasens längd eller radiens storlek i hörn 2. 0 = skarpt hörn.'),
         tog('K3', 'Hörn 3', [['FS', 'FS3 fas'], ['R', 'R3 radie']], 'Tryck för att växla mellan fas och radie i hörn 3 (ansatsens ytterkant).'),
         num('V3', 'FS3/R3', 'mm', 'Fasens längd eller radiens storlek i hörn 3. 0 = skarpt hörn.'),
-        num('D', 'D', 'mm', 'Största skärdjup per grovskär (radiellt).', { show: isRough }),
-        num('UX', 'UX', 'mm', 'Finbearbetningsmån i X (per sida i tränaren).', { show: isRough }),
-        num('UZ', 'UZ', 'mm', 'Finbearbetningsmån i Z.', { show: isRough }),
+        num('D', 'D', 'INK', 'Största skärdjup per grovskär (radiellt).', { show: isRough }),
+        num('UX', 'UX', 'INK', 'Finbearbetningsmån i X (per sida i tränaren).', { show: isRough }),
+        num('UZ', 'UZ', 'INK', 'Finbearbetningsmån i Z.', { show: isRough }),
       ],
     },
     frist: {
@@ -187,7 +192,7 @@
         tog('sida', 'Läge', [['utv', 'utvändig'], ['inv', 'invändig']], 'Tryck i fältet för att växla. Utvändig kontur eller invändig (i ett hål).'),
         tog('lage', '', [['längs', 'längs'], ['plan', 'plan']], 'Längs: skären går i Z. (Plan finns inte i tränaren än.)'),
         num('X0', 'XA', 'ABS', 'Råämnets diameter där grovningen börjar. Utvändig: ytterdiametern. Invändig: hålets diameter.', { show: isRough }),
-        num('D', 'D', 'mm', 'Största skärdjup per grovskär (radiellt).', { show: isRough }),
+        num('D', 'D', 'INK', 'Största skärdjup per grovskär (radiellt).', { show: isRough }),
         num('UX', 'UX', 'mm', 'Finbearbetningsmån i X som grovningen lämnar (per sida i tränaren).', { show: isRough }),
         num('UZ', 'UZ', 'mm', 'Finbearbetningsmån i Z som grovningen lämnar.', { show: isRough }),
       ],
@@ -244,8 +249,8 @@
       name: 'Inställningar', group: 'diverse', icon: 'inst', path: null,
       fields: [
         num('SC', 'SC', 'mm', 'Nytt säkerhetsavstånd från och med detta steg.'),
-        num('XRA', 'XRA', 'ink', 'Nytt återdrag i X.'),
-        num('ZRA', 'ZRA', 'ink', 'Nytt återdrag i Z.'),
+        num('XRA', 'XÅY', 'INK', 'Nytt återdrag i X.'),
+        num('ZRA', 'ZÅY', 'ABS', 'Nytt återdragsplan i Z (ABS).'),
         num('S1', 'S1', 'varv/min', 'Ny varvtalsgräns.'),
       ],
     },
@@ -297,7 +302,7 @@
     brotsch: { T: 'krtholsbor16,5sva', F: 0.1, V: 600, vs: 'S', typ: 'brotsch', Z0: 0, Z1: -20, DT: 0.5, FR: 0.2 },
     kinst: { T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', KN: '', bearb: 'kompl', X0: 60, UX: 0.1 },
     kinsv: { T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', KN: '', bearb: 'kompl', X0: 60, UX: 0.1 },
-    inst: { SC: 1, XRA: 1, ZRA: 1, S1: 3000 },
+    inst: { SC: 1, XRA: 1, ZRA: 2, S1: 3000 },
     upprepa: { FRAN: 10, TILL: 10, ANT: 1 },
     uprog: { P: '' },
     cirm: { X: 50, Z: -20, I: 0, K: -5, dir: 'G2', F: 0.1 },
@@ -805,6 +810,16 @@
     return Math.min(((mv.V || 100) * 1000) / (Math.PI * d), H.S1 || 1e9);
   }
 
+  // Programhuvud version 2: ZI = råämnets bakre ände (ABS), ZRA = återdragsplan (ABS).
+  function normHeader(h) {
+    if (!h || h.hv === 2) return h;
+    const ZA = +h.ZA || 0;
+    h.ZI = ZA - (+h.ZI || 0);
+    h.ZRA = ZA + (h.ZRA == null ? 1 : +h.ZRA);
+    if (!h.ater) h.ater = 'enkel'; if (!h.dubb) h.dubb = 'nej'; if (!h.vtp) h.vtp = 'WKS';
+    h.hv = 2;
+    return h;
+  }
   // R-parametrar: ett fält kan innehålla "R5" i stället för ett tal.
   function resolveR(b, rpar) {
     const o = {};
@@ -818,7 +833,7 @@
 
   function buildPath(prog, tools, opts) {
     opts = opts || {};
-    let H = Object.assign({}, prog.header);
+    let H = normHeader(Object.assign({}, prog.header));
     const toolMap = {};
     tools.forEach(t => { toolMap[t.name] = t; });
     const moves = [];
@@ -828,7 +843,7 @@
     let act = { x: start.x, z: start.z };   // verklig (med förslitning)
     let curT = null;
     let ctx = { block: -1 };
-    let zSafe = (+H.ZA) + (+H.ZRA || 1);
+    let zSafe = Math.max(+H.ZRA, +H.ZA + 0.5);
     const wear = () => { const t = ctx.tool && toolMap[ctx.tool]; return t ? { dx: +t.dx || 0, dz: +t.dz || 0 } : { dx: 0, dz: 0 }; };
 
     const push = (x, z, rapid, extra) => {
@@ -900,7 +915,7 @@
       }
       if (b.cyc === 'inst') {
         ['SC', 'XRA', 'ZRA', 'S1'].forEach((k) => { if (b[k] != null && isFinite(b[k])) H[k] = +b[k]; });
-        zSafe = (+H.ZA) + (+H.ZRA || 1);
+        zSafe = Math.max(+H.ZRA, +H.ZA + 0.5);
         return;
       }
       if (b.cyc === 'upprepa') {
@@ -1032,7 +1047,7 @@
 
   function newBlock(cyc) { return Object.assign({ cyc }, JSON.parse(JSON.stringify(DEFAULTS[cyc] || {}))); }
 
-  const API = { CYCLES, DEFAULTS, SYM, buildPath, summary, listName, listSym, newBlock, fmtN, contourPoints };
+  const API = { normHeader, CYCLES, DEFAULTS, SYM, buildPath, summary, listName, listSym, newBlock, fmtN, contourPoints };
   root.ST_CYCLES = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

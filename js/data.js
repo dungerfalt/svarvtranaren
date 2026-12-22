@@ -23,11 +23,15 @@
     { name: 'SPIRALBORR_8,5', typ: 'borr', lx: 0, lz: 120.0, diam: 8.5, spets: 118 },
   ];
 
+  // Exemplen skrivs med ZI = längd och ZRA = avstånd; header() gör om dem till ABS (version 2).
   function header(o) {
-    return Object.assign({
+    const h = Object.assign({
       G: 'G54', amne: 'cyl', XA: 60, XI: 0, ZA: 1, ZI: 70, ZB: -45,
       XRA: 1, ZRA: 1, XT: 150, ZT: 150, SC: 1, S1: 3000, ritning: null,
+      ater: 'enkel', dubb: 'nej', vtp: 'WKS',
     }, o || {});
+    h.ZI = h.ZA - h.ZI; h.ZRA = h.ZA + h.ZRA; h.hv = 2;
+    return h;
   }
 
   // Programmet från bilderna (ECCENTRIC_R200_D35). Ämnet och djupen syns inte på

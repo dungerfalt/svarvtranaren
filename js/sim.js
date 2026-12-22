@@ -23,7 +23,7 @@
 
     load(prog, tools, opts) {
       this.prog = prog;
-      this.H = prog.header;
+      this.H = root.ST_CYCLES.normHeader(Object.assign({}, prog.header));
       this.toolMap = {};
       tools.forEach(t => { this.toolMap[t.name] = t; });
       const r = root.ST_CYCLES.buildPath(prog, tools, opts || {});
@@ -37,7 +37,7 @@
     reset() {
       this.stop();
       const H = this.H;
-      this.zMin = Math.min(H.ZA - H.ZI, H.ZB - 30) - 5;
+      this.zMin = Math.min(H.ZI, H.ZB - 30) - 5;
       this.zMax = H.ZA + 6;
       this.rMax = H.XA / 2 + 6;
       const zr = this.zMax - this.zMin;
@@ -48,7 +48,7 @@
       this.bc = this.bm.getContext('2d', { willReadFrequently: true });
       const c = this.bc;
       const rIn = H.amne === 'ror' ? H.XI / 2 : 0;
-      const z1 = H.ZA - H.ZI, z2 = H.ZA;
+      const z1 = H.ZI, z2 = H.ZA;
       c.fillStyle = '#9b9bb8';
       c.fillRect(this.bx(z1), this.by(H.XA / 2), (z2 - z1) * this.k, (H.XA / 2 - rIn) * this.k);
       c.save();
