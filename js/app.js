@@ -72,6 +72,15 @@
     'Återställ': SV(20, 18, '<rect x="1" y="1" width="18" height="16" fill="#ddd" stroke="#333"/><path d="M5 9a5 5 0 1 0 2-4" fill="none" stroke="#333" stroke-width="1.6"/><path d="M6 2v4h4" fill="none" stroke="#333" stroke-width="1.6"/>'),
     'Sidovy': SV(30, 14, '<rect x="1" y="2" width="28" height="10" fill="#57b6e0" stroke="#124"/>'),
     'Halv-\nsnitt': SV(30, 14, '<rect x="1" y="2" width="28" height="10" fill="#fff" stroke="#124"/><rect x="1" y="2" width="28" height="5" fill="#57b6e0"/>'),
+    'rakZ': SV(20, 10, '<path d="M1 5h18" stroke="#1d3d6b" stroke-width="2.4"/>'),
+    'rakX': SV(10, 18, '<path d="M5 1v16" stroke="#1d3d6b" stroke-width="2.4"/>'),
+    'rakXZ': SV(18, 16, '<path d="M1 15L17 1" stroke="#1d3d6b" stroke-width="2.4"/>'),
+    'cirkel': SV(18, 16, '<path d="M1 15A15 15 0 0 1 17 1" fill="none" stroke="#1d3d6b" stroke-width="2.4"/>'),
+    'Rak': SV(18, 16, '<path d="M1 15L17 1" stroke="#d11" stroke-width="2.4"/>'),
+    'Cirkel\nmittp.': SV(18, 16, '<path d="M1 15A15 15 0 0 1 17 1" fill="none" stroke="#d11" stroke-width="2.2"/><circle cx="17" cy="15" r="2" fill="#333"/>'),
+    'Cirkel\nradie': SV(18, 16, '<path d="M1 15A15 15 0 0 1 17 1" fill="none" stroke="#d11" stroke-width="2.2"/><path d="M17 15L6 5" stroke="#333"/>'),
+    'Ny\nkontur': SV(18, 16, '<path d="M1 15V8h6l3-4h7" fill="none" stroke="#111" stroke-width="2"/>'),
+    'Svarvning': SV(18, 16, '<rect x="1" y="9" width="16" height="6" fill="#2a74d8"/><path d="M1 5h16M1 2h16" stroke="#d22" stroke-dasharray="2 2"/>'),
     'Frontvy': SV(18, 18, '<circle cx="9" cy="9" r="7.5" fill="#fff" stroke="#124"/>'),
   };
   function keys(bottom, right, opt) {
@@ -158,6 +167,9 @@
       case 'borr': case 'gcent': return s('<path d="M2 10h12l5-3v6l-5-3"/><path d="M4 7h9M4 13h9"/>');
       case 'verktyg': return s('<path d="M3 17l8-8 3 3-8 8z"/><path d="M12 8l5-5 2 2-5 5"/>');
       case 'rak': return s('<path d="M3 16L19 4"/>');
+      case 'cirm': case 'cirr': return s('<path d="M3 17A14 14 0 0 1 19 3"/>');
+      case 'kontur': return s('<path d="M2 17V9h6l3-4h9" stroke="#111"/><circle cx="2" cy="17" r="1.6" fill="#c33" stroke="none"/>');
+      case 'ksvarv': return s('<path d="M2 17V9h6l3-4h9" stroke="#1d3d6b"/><path d="M2 5h8M2 2h18" stroke="#c33" stroke-dasharray="2 2"/>');
       default: return s('');
     }
   }
@@ -178,8 +190,7 @@
     if (S.view === 'form' || S.view === 'toolpick') { setMsg('Tryck Anta eller Avbrott först.'); return; }
     if (S.view === 'sim') { stopSim(); S.view = 'list'; S.simSub = false; }
     S.menu = S.menu === m ? null : m;
-    if (m === 'kontur' && S.menu) setMsg('Konturprogrammering (fri kontur med linjer och bågar) kommer i en senare version av tränaren.');
-    else setMsg('');
+    setMsg('');
     render();
   }
 
@@ -188,7 +199,15 @@
     const b = C.newBlock(cyc);
     // ta verktyg/data från närmaste likadana steg ovanför
     const insertAt = Math.min(S.sel, p.blocks.length); // S.sel 0 = huvudet -> efter huvudet
-    S.form = { block: b, isNew: true, index: insertAt, orig: null };
+    const konturer = p.blocks.filter((x) => x.cyc === 'kontur').map((x) => x.namn);
+    if (cyc === 'kontur') { let n = 1; while (konturer.includes('KONTUR_' + n)) n++; b.namn = 'KONTUR_' + n; b.X0 = 0; b.Z0 = 0; b.X0 = 0; b.Z0 = 0; }
+    if (cyc === 'ksvarv') {
+      const ovan = p.blocks.slice(0, insertAt).filter((x) => x.cyc === 'kontur');
+      b.KN = ovan.length ? ovan[ovan.length - 1].namn : (konturer[0] || '');
+      b.X0 = p.header.XA;
+      if (!b.KN) setTimeout(() => setMsg('Det finns ingen kontur än. Gör först Kontur svarvn → Ny kontur.'), 0);
+    }
+    S.form = { block: b, isNew: true, index: insertAt, orig: null, elSel: cyc === 'kontur' ? -1 : null };
     S.view = 'form'; S.menu = null; S.fieldK = null;
     setMsg(`Nytt steg: ${C.CYCLES[cyc].name}. Fyll i fälten och tryck Anta.`);
     render();
@@ -199,7 +218,7 @@
     switch (S.menu) {
       case 'rak': return [
         { t: 'Verktyg', a: () => newCycle('verktyg') }, { t: 'Rak', a: () => newCycle('rak') },
-        { t: 'Cirkel\nmittp.', a: notYet('Cirkel med mittpunkt') }, { t: 'Cirkel\nradie', a: notYet('Cirkel med radie') },
+        { t: 'Cirkel\nmittp.', a: () => newCycle('cirm') }, { t: 'Cirkel\nradie', a: () => newCycle('cirr') },
         { t: 'Polär', a: notYet('Polära koordinater') }, { t: 'Kör till/\nKör från', a: notYet('Kör till/Kör från') }];
       case 'borra': return [
         { t: 'Borra\ncentrum', a: () => newCycle('borr') }, { t: 'Gänga\ncentrum', a: () => newCycle('gcent') },
@@ -209,7 +228,7 @@
         { t: 'Svarvning\n3', a: notYet('Svarvning 3 (vinklar)') }, { t: 'Spår', a: () => newCycle('spar') },
         { t: 'Fri-\nstick', a: notYet('Fristick') }, { t: 'Gänga', a: () => newCycle('gang') },
         { t: 'Avstick', a: () => newCycle('avst') }];
-      case 'kontur': return [{ t: 'Ny\nkontur', a: notYet('Ny kontur') }];
+      case 'kontur': return [{ t: 'Ny\nkontur', a: () => newCycle('kontur') }, { t: 'Svarvning', a: () => newCycle('ksvarv') }, { t: 'Kontur-\ninstick', a: notYet('Konturinstick') }, { t: 'Instick-\nsvarvning', a: notYet('Instickssvarvning') }];
       case 'diverse': return [
         { t: 'Program-\nhuvud', a: () => { S.sel = 0; openForm(); } },
         { t: 'Inställ-\nningar', a: notYet('Inställningar') }, { t: 'Upprepa', a: notYet('Upprepa') },
@@ -272,6 +291,16 @@
   function formCancel() { S.form = null; S.view = 'list'; setMsg(''); render(); }
   function formAccept() {
     const p = prog(); const F = S.form;
+    if (!F.isHeader && F.block.cyc === 'kontur') {
+      const k = F.block;
+      const nn = cleanName(k.namn);
+      if (!nn) { setMsg('Konturen behöver ett namn.'); return render(); }
+      const old = F.isNew ? null : p.blocks[F.index].namn;
+      if (p.blocks.some((x, i) => x.cyc === 'kontur' && x.namn === nn && (F.isNew || i !== F.index))) { setMsg(`Det finns redan en kontur som heter ${nn}.`); return render(); }
+      if (!(k.el || []).length) { setMsg('Konturen har inga element. Lägg till med Rak Z, Rak X, Rak XZ eller Cirkel.'); return render(); }
+      k.namn = nn;
+      if (old && old !== nn) p.blocks.forEach((x) => { if (x.cyc === 'ksvarv' && x.KN === old) x.KN = nn; });
+    }
     // kontrollera tomma tal
     const def = F.isHeader ? C.CYCLES.header : C.CYCLES[F.block.cyc];
     for (const fd of def.fields) {
@@ -292,6 +321,7 @@
 
   // ------------------------------------------------------------ program: formulär
   function renderForm() {
+    if (S.form && !S.form.isHeader && S.form.block.cyc === 'kontur') return renderContour();
     const F = S.form, b = F.block, p = prog();
     const def = F.isHeader ? C.CYCLES.header : C.CYCLES[b.cyc];
     const fields = def.fields.filter((fd) => !fd.show || fd.show(b));
@@ -307,6 +337,7 @@
       if (fd.type === 'num') ctl = `<input inputmode="decimal" data-k="${fd.k}" value="${esc(fmtField(fd, v))}">`;
       else if (fd.type === 'tool') { ctl = `<span class="tool" data-k="T">${esc(v || '— välj —')}</span>`; unit = 'D1'; }
       else if (fd.type === 'toggle') { const o = fd.opts.find((x) => x[0] === v) || fd.opts[0]; ctl = `<span class="tog" data-k="${fd.k}">${esc(o[1])}</span>`; }
+      else if (fd.type === 'kref') ctl = `<span class="tog" data-k="${fd.k}">${esc(v || '— ingen kontur —')}</span>`;
       else if (fd.type === 'vs') { ctl = `<input inputmode="decimal" data-k="V" value="${esc(v == null ? '' : String(v))}">`; unit = `<span class="click" data-vs="1">${b.vs === 'S' ? 'varv/min' : 'm/min'}</span>`; }
       else if (fd.type === 'image') ctl = `${v ? `<img src="${v}" alt="">` : ''}<button data-img="1">${v ? 'Byt' : 'Välj bild'}</button>${v ? '<button data-imgdel="1">Ta bort</button>' : ''}`;
       const lbl = fd.type === 'vs' ? (b.vs === 'S' ? 'S' : 'V') : (fd.type === 'toggle' && fd.label && fd.label.length > 3 ? fd.label + ':' : (fd.label || ''));
@@ -320,7 +351,11 @@
     main.querySelectorAll('.frow').forEach((r) => r.addEventListener('click', (e) => {
       const k = r.dataset.row; S.fieldK = k; markField();
       const fd = fields.find((x) => x.k === k);
-      if (e.target.closest('.tog')) { const i = fd.opts.findIndex((o) => o[0] === b[k]); b[k] = fd.opts[(i + 1) % fd.opts.length][0]; renderForm(); }
+      if (e.target.closest('.tog') && fd.type === 'kref') {
+        const L = p.blocks.filter((x) => x.cyc === 'kontur').map((x) => x.namn);
+        if (!L.length) { setMsg('Det finns ingen kontur i programmet. Gör Kontur svarvn → Ny kontur först.'); markField(); return; }
+        b[k] = L[(L.indexOf(b[k]) + 1) % L.length]; renderForm();
+      } else if (e.target.closest('.tog')) { const i = fd.opts.findIndex((o) => o[0] === b[k]); b[k] = fd.opts[(i + 1) % fd.opts.length][0]; renderForm(); }
       else if (e.target.closest('.tool')) { openToolPick(); }
       else if (e.target.closest('[data-vs]')) { b.vs = b.vs === 'S' ? 'V' : 'S'; renderForm(); }
       else if (e.target.closest('[data-img]')) { $('#hdrImg').click(); }
@@ -378,8 +413,13 @@
     if (![H.XA, H.ZA, H.ZI, H.ZB].every(ok)) return;
 
     let path = null;
-    if (!F.isHeader && C.CYCLES[F.block.cyc].path) {
-      try { path = C.buildPath({ header: H, blocks: [F.block] }, DB.tools); } catch (e) { path = null; }
+    if (!F.isHeader && (C.CYCLES[F.block.cyc].path || ['rak', 'cirm', 'cirr'].includes(F.block.cyc))) {
+      try {
+        const prev = p.blocks.slice(0, F.index);
+        const full = C.buildPath({ header: H, blocks: prev.concat([F.block]) }, DB.tools);
+        const me = prev.length;
+        path = { moves: full.moves.filter((m) => m.block === me), warnings: full.warnings.filter((w) => w.block === me) };
+      } catch (e) { path = null; }
     }
     // utsnitt: zooma på stegets rörelser (som på maskinen), annars hela ämnet
     let zLo = Math.max(H.ZA - H.ZI, H.ZB - 5), zHi = H.ZA + 4, rHi = H.XA / 2 + 4, rLo = 0;
@@ -436,6 +476,149 @@
     }
   }
   function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const n = x / p; return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p; }
+
+
+  // ------------------------------------------------------------ kontureditor
+  const EL_NAMN = { Z: 'Rak Z', X: 'Rak X', XZ: 'Rak XZ', cirkel: 'Cirkel' };
+  const elKind = (e) => (e.typ === 'cirkel' ? 'cirkel' : e.dir || 'XZ');
+  function elIcon(e) {
+    const s = (inner) => `<svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="#1d3d6b" stroke-width="1.8">${inner}</svg>`;
+    switch (elKind(e)) {
+      case 'Z': return s('<path d="M2 8h14"/>');
+      case 'X': return s('<path d="M9 2v12"/>');
+      case 'cirkel': return s('<path d="M2 14A12 12 0 0 1 16 2"/>');
+      default: return s('<path d="M2 14L16 2"/>');
+    }
+  }
+  function prevPoint(k, i) { return i < 0 ? { X: k.X0, Z: k.Z0 } : { X: k.el[i].X, Z: k.el[i].Z }; }
+  function addEl(kind) {
+    const k = S.form.block; const i = S.form.elSel;
+    const pp = prevPoint(k, i);
+    const X = +pp.X || 0, Z = +pp.Z || 0;
+    let e;
+    if (kind === 'Z') e = { typ: 'rak', dir: 'Z', X, Z: Z - 10, ov: '', ovv: 0 };
+    else if (kind === 'X') e = { typ: 'rak', dir: 'X', X: X + 10, Z, ov: '', ovv: 0 };
+    else if (kind === 'XZ') e = { typ: 'rak', dir: 'XZ', X: X + 10, Z: Z - 10, ov: '', ovv: 0 };
+    else e = { typ: 'cirkel', X: X + 10, Z: Z - 5, R: 5, dir: 'G2', ov: '', ovv: 0 };
+    k.el = k.el || [];
+    k.el.splice(i + 1, 0, e);
+    S.form.elSel = i + 1; S.fieldK = null;
+    setMsg(`${EL_NAMN[kind]} tillagt. Ange slutpunkten.`);
+    renderContour();
+  }
+  function contourKeys() {
+    return [
+      { t: 'Rak\nZ', ic: 'rakZ', a: () => addEl('Z') }, { t: 'Rak\nX', ic: 'rakX', a: () => addEl('X') },
+      { t: 'Rak\nXZ', ic: 'rakXZ', a: () => addEl('XZ') }, { t: 'Cirkel', ic: 'cirkel', a: () => addEl('cirkel') },
+      { t: 'Radera\nelement', a: () => {
+        const F = S.form; if (F.elSel < 0) return setMsg('Startpunkten kan inte raderas.');
+        F.block.el.splice(F.elSel, 1); F.elSel = Math.min(F.elSel, F.block.el.length - 1); renderContour();
+      } },
+      null,
+      { t: 'Avbrott', a: formCancel }, { t: 'Anta', a: formAccept }];
+  }
+  function renderContour() {
+    const F = S.form, k = F.block, p = prog();
+    k.el = k.el || [];
+    if (F.elSel == null || F.elSel >= k.el.length) F.elSel = k.el.length - 1;
+    const sel = F.elSel;
+    const strip = [`<div class="${sel === -1 ? 'cur' : ''}" data-el="-1">S</div>`]
+      .concat(k.el.map((e, i) => `<div class="${sel === i ? 'cur' : ''}" data-el="${i}">${elIcon(e)}</div>`))
+      .concat(['<div>END</div>']).join('');
+    let rows = '', head = '';
+    const row = (key, lbl, ctl, unit) => `<div class="frow ${S.fieldK === key ? 'cur' : ''}" data-row="${key}"><span class="fl">${esc(lbl)}</span><span class="fv">${ctl}</span><span class="fu">${esc(unit || '')}</span></div>`;
+    const inp = (scope, key, v, txt) => `<input ${txt ? '' : 'inputmode="decimal"'} data-scope="${scope}" data-k="${key}" value="${esc(v == null ? '' : txt ? v : Number(v).toFixed(3))}">`;
+    rows += row('namn', 'Kontur', inp('k', 'namn', k.namn, true), '');
+    if (sel === -1) {
+      head = 'Startpunkt';
+      rows += row('X0', 'X', inp('k', 'X0', k.X0), 'ABS') + row('Z0', 'Z', inp('k', 'Z0', k.Z0), 'ABS');
+    } else {
+      const e = k.el[sel];
+      head = `${EL_NAMN[elKind(e)]}  (element ${sel + 1})`;
+      rows += row('X', 'X', inp('e', 'X', e.X), 'ABS') + row('Z', 'Z', inp('e', 'Z', e.Z), 'ABS');
+      if (e.typ === 'cirkel') {
+        rows += row('R', 'R', inp('e', 'R', e.R), 'mm');
+        rows += row('dir', 'Riktning:', `<span class="tog" data-scope="e" data-k="dir">${e.dir === 'G3' ? 'G3 moturs' : 'G2 medurs'}</span>`, '');
+      }
+      const ovTxt = { '': '— ingen —', FS: 'Fas FS', R: 'Radie R' }[e.ov || ''];
+      rows += row('ov', 'Övergång:', `<span class="tog" data-scope="e" data-k="ov">${ovTxt}</span>`, '');
+      if (e.ov) rows += row('ovv', e.ov, inp('e', 'ovv', e.ovv), 'mm');
+    }
+    $('#sMain').innerHTML = `<div class="form"><div class="fstrip">${strip}</div><div class="fgfx"><canvas id="fCv"></canvas></div>
+      <div class="fpanel"><div class="fhead">${esc(head)}</div>${rows}</div></div>`;
+    const main = $('#sMain');
+    main.querySelectorAll('.fstrip [data-el]').forEach((d) => d.addEventListener('click', () => { F.elSel = +d.dataset.el; S.fieldK = null; renderContour(); }));
+    const target = (scope) => (scope === 'k' ? k : k.el[F.elSel]);
+    main.querySelectorAll('input[data-k]').forEach((el) => {
+      el.addEventListener('focus', () => { S.fieldK = el.dataset.k; markC(); el.select(); });
+      el.addEventListener('input', () => {
+        const o = target(el.dataset.scope);
+        o[el.dataset.k] = el.dataset.k === 'namn' ? el.value : parseNum(el.value);
+        drawContourGfx();
+      });
+      el.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); const all = [...main.querySelectorAll('input[data-k]')]; const i = all.indexOf(el); if (all[i + 1]) all[i + 1].focus(); else el.blur(); }
+      });
+    });
+    main.querySelectorAll('.tog[data-k]').forEach((el) => el.addEventListener('click', () => {
+      const o = target(el.dataset.scope);
+      if (el.dataset.k === 'dir') o.dir = o.dir === 'G3' ? 'G2' : 'G3';
+      if (el.dataset.k === 'ov') { const L = ['', 'FS', 'R']; o.ov = L[(L.indexOf(o.ov || '') + 1) % 3]; if (o.ov && !o.ovv) o.ovv = 1; }
+      S.fieldK = el.dataset.k; renderContour();
+    }));
+    markC();
+    requestAnimationFrame(drawContourGfx);
+  }
+  const CHELP = {
+    namn: 'Konturens namn. Svarvningssteget (Kontur svarvn → Svarvning) hämtar konturen med det här namnet.',
+    X0: 'Konturens startpunkt X (diameter). Börjar konturen i centrum på planytan: X 0.',
+    Z0: 'Konturens startpunkt Z. Oftast planytan, 0.',
+    X: 'Elementets slutpunkt X (diameter, ABS).', Z: 'Elementets slutpunkt Z (ABS).',
+    R: 'Cirkelns radie. Positiv = korta bågen, negativ = långa bågen.',
+    dir: 'Tryck i fältet för att växla. G2 = medurs, G3 = moturs, sett med X uppåt och Z åt höger.',
+    ov: 'Tryck i fältet för att växla. Fas eller radie i hörnet där elementet slutar (mot nästa raka element).',
+    ovv: 'Fasens längd (FS) eller radiens storlek (R) i hörnet.',
+  };
+  function markC() {
+    $('#sMain').querySelectorAll('.frow').forEach((r) => r.classList.toggle('cur', r.dataset.row === S.fieldK));
+    $('#sSubR').textContent = S.fieldK ? ({ namn: 'Konturnamn', ov: 'Övergång', ovv: 'Övergång', dir: 'Rotationsriktning' }[S.fieldK] || S.fieldK) : '';
+    $('#sInfo').textContent = S.msg || CHELP[S.fieldK] || 'Lägg till element med knapparna till höger. Tryck på ett element i vänsterkanten för att ändra det.';
+    S.msg = '';
+  }
+  function drawContourGfx() {
+    const cv = $('#fCv'); if (!cv || !S.form) return;
+    cv.width = cv.parentElement.offsetWidth; cv.height = cv.parentElement.offsetHeight;
+    const c = cv.getContext('2d'), W = cv.width, Hh = cv.height, H = prog().header, k = S.form.block;
+    c.fillStyle = '#dfe6ef'; c.fillRect(0, 0, W, Hh);
+    let cp; try { cp = C.contourPoints(k); } catch (e) { return; }
+    const P = cp.pts.filter((q) => isFinite(q.z) && isFinite(q.r));
+    let zLo = Math.min(H.ZA - 5, ...P.map((q) => q.z)) - 3, zHi = Math.max(H.ZA, ...P.map((q) => q.z)) + 4;
+    zLo = Math.max(zLo, H.ZA - H.ZI - 2);
+    const rHi = Math.max(H.XA / 2, ...P.map((q) => q.r)) + 4;
+    const pad = 46;
+    const sc = Math.min((W - pad - 14) / (zHi - zLo), (Hh - pad - 14) / rHi);
+    const ox = pad - zLo * sc, oy = Hh - pad;
+    const X = (z) => ox + z * sc, Y = (r) => oy - r * sc;
+    c.fillStyle = '#d0d8e3'; c.strokeStyle = '#7d8aa0';
+    const rIn = H.amne === 'ror' ? (H.XI || 0) / 2 : 0;
+    c.fillRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
+    c.strokeRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
+    c.strokeStyle = '#333'; c.beginPath(); c.moveTo(pad, oy); c.lineTo(W - 8, oy); c.moveTo(pad, oy); c.lineTo(pad, 8); c.stroke();
+    c.fillStyle = '#123'; c.font = '11px monospace';
+    const stZ = niceStep((zHi - zLo) / 5), stR = niceStep(rHi / 4);
+    for (let z = Math.ceil(zLo / stZ) * stZ; z <= zHi; z += stZ) { c.fillRect(X(z), oy, 1, 4); c.fillText(z.toFixed(1), X(z) - 14, oy + 16); }
+    for (let r = 0; r <= rHi; r += stR) { c.fillRect(pad - 4, Y(r), 4, 1); c.fillText((2 * r).toFixed(1), 4, Y(r) + 4); }
+    c.fillText('Xø', pad - 30, 14); c.fillText('Z', W - 16, oy - 6);
+    // konturen
+    c.lineWidth = 2.2; c.lineJoin = 'round';
+    for (let i = 1; i < P.length; i++) {
+      c.strokeStyle = P[i].el === S.form.elSel ? '#e8641e' : '#10233f';
+      c.beginPath(); c.moveTo(X(P[i - 1].z), Y(P[i - 1].r)); c.lineTo(X(P[i].z), Y(P[i].r)); c.stroke();
+    }
+    c.lineWidth = 1;
+    const s0 = P[0]; c.fillStyle = S.form.elSel === -1 ? '#e8641e' : '#c22'; c.beginPath(); c.arc(X(s0.z), Y(s0.r), 4, 0, 7); c.fill();
+    if (cp.warns.length) { c.fillStyle = '#b00'; c.font = 'bold 12px Arial'; cp.warns.slice(0, 3).forEach((w, i) => c.fillText('⚠ ' + w, pad + 4, 18 + i * 16)); }
+  }
 
   // ------------------------------------------------------------ verktygsval
   function openToolPick() {
@@ -862,6 +1045,8 @@
       <h3>Så här fungerar tränaren</h3>
       <ul><li><b>PROGRAM</b>: stegen i programmet (som på maskinen). Nedre raden: <code>Rak Cirkel</code>, <code>Borra</code>, <code>Svarva</code> ger nya steg i höger kolumn.
       Dubbelklicka på ett steg för att ändra det. <code>Simulation</code> kör programmet.</li>
+      <li><b>Kontur svarvn</b> → <code>Ny kontur</code>: rita detaljens profil med startpunkt och element (Rak Z, Rak X, Rak XZ, Cirkel) med fas eller radie i hörnen. Lägg sedan <code>Kontur svarvn → Svarvning</code> efter konturen för att grova och finsvarva den.</li>
+      <li><b>Rak Cirkel</b>: <code>Verktyg</code> först, sedan <code>Rak</code>, <code>Cirkel mittp.</code> (mittpunkt I/K, inkrementellt, I i radie) eller <code>Cirkel radie</code> (R). G2 = medurs, G3 = moturs i simuleringens vy.</li>
       <li><b>Simulation</b>: <code>◇ Start</code> kör, <code>Detaljer</code> ger zoom, hastighet och enkelblock. Röd streckad linje = snabbgång, grön = matning.
       Går en snabbgång genom material eller in i chucken stannar simuleringen med KROCK.</li>
       <li><b>MASKIN</b> → <code>0-pkt operat</code>: öva att sätta nollpunkten. Kör med knapparna under skärmen (eller piltangenterna) tills skäret nuddar planytan och tryck <code>Sätt 0-pkt.ff</code>.</li>
@@ -933,7 +1118,8 @@
       if (S.view === 'list') { renderList(); keys(PROG_BOTTOM(), menuRight(), { subRight: S.menu && S.menu !== 'bearbeta' }); }
       else if (S.view === 'form') {
         renderForm();
-        keys(PROG_BOTTOM(), [null, S.form.isHeader ? null : { t: 'Verktyg', a: openToolPick }, null, null, null, null,
+        if (!S.form.isHeader && S.form.block.cyc === 'kontur') keys(PROG_BOTTOM(), contourKeys());
+        else keys(PROG_BOTTOM(), [null, S.form.isHeader || C.CYCLES[S.form.block.cyc].group === 'rak' && S.form.block.cyc !== 'verktyg' ? null : { t: 'Verktyg', a: openToolPick }, null, null, null, null,
           { t: 'Avbrott', a: formCancel }, { t: 'Anta', a: formAccept }]);
       } else if (S.view === 'toolpick') {
         renderToolPick();
@@ -991,7 +1177,7 @@
       render();
     }
   }
-  window.addEventListener('resize', () => { fit(); if (S.view === 'form') drawFormGfx(); });
+  window.addEventListener('resize', () => { fit(); if (S.view === 'form') { if (S.form && S.form.block.cyc === 'kontur') drawContourGfx(); else drawFormGfx(); } });
   fit();
   render();
 

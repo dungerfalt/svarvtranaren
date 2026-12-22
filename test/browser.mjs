@@ -63,6 +63,21 @@ try {
   await ev(`__ST.goArea('tools'); 1`); await sleep(300); await shot('13-verktygslista');
   await ev(`__ST.goArea('pm'); 1`); await sleep(300); await shot('14-programhanterare');
   await ev(`__ST.goArea('program'); __ST.S.sel=0; __ST.render(); document.querySelector('.plist tr.sel').dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); 1`); await sleep(400); await shot('15-programhuvud');
+  // kontur och cirkel
+  await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1100, deviceScaleFactor: 1, mobile: false });
+  await ev(`dispatchEvent(new Event('resize')); __ST.DB.current='OVNING_2_KONTUR'; __ST.goArea('program'); __ST.S.sel=2; __ST.render(); document.querySelector('.plist tr.sel').dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); 1`); await sleep(400);
+  await shot('17-kontureditor');
+  await ev(`document.querySelector('.fstrip [data-el="4"]').click(); 1`); await sleep(300); await shot('18-kontur-cirkelelement');
+  await ev(`__ST.press('r',6); __ST.press('b',6); 1`); await sleep(400);
+  console.log('KONTUR sim', await ev(`(()=>{const s=__ST.getSim(); s.runToEnd(); s.draw(); return JSON.stringify({done:s.done, alarm:s.alarm, warn:s.warnings.map(w=>w.msg), time:s.time.toFixed(1)});})()`));
+  await ev(`__ST.render(); 1`); await sleep(300); await shot('19-kontur-sim');
+  await ev(`(()=>{const s=__ST.getSim(); s.reset(); s.step(35); s.draw(); s.emit(); return 1})()`); await sleep(200); await shot('20-kontur-sim-grov');
+  await ev(`__ST.press('r',7); __ST.S.sel=3; __ST.render(); __ST.press('b',3); 1`); await sleep(300); await shot('21-kontur-meny');
+  await ev(`__ST.press('r',0); __ST.press('r',0); __ST.press('r',3); 1`); await sleep(300); await shot('22-ny-kontur');
+  await ev(`__ST.press('r',7); 1`); await sleep(300);
+  console.log('ny kontur', await ev(`__ST.DB.programs.OVNING_2_KONTUR.blocks.map(b=>b.cyc+(b.namn?':'+b.namn+':'+b.el.length:'')).join(' ')`));
+  await ev(`__ST.S.sel=7; __ST.render(); __ST.press('b',0); __ST.press('r',0); __ST.press('r',7); __ST.press('b',0); __ST.press('r',1); document.querySelector('input[data-k="X"]').value='52'; document.querySelector('input[data-k="X"]').dispatchEvent(new Event('input')); __ST.press('r',7); __ST.press('b',0); __ST.press('r',3); 1`); await sleep(300); await shot('23-cirkel-radie');
+  console.log('cirkel', await ev(`__ST.DB.programs.OVNING_2_KONTUR.blocks.map(b=>b.cyc).join(' ')`));
   // mobil, liggande
   await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   await ev(`dispatchEvent(new Event('resize')); __ST.goArea('program'); 1`); await sleep(400); await shot('16-mobil-liggande');

@@ -115,6 +115,45 @@
         num('Z1', 'Z1', 'ABS', 'Gängdjup (ABS).'),
       ],
     },
+    cirm: {
+      name: 'Cirkel mittp.', group: 'rak', icon: 'cirkel', path: null,
+      fields: [
+        num('X', 'X', 'ABS', 'Cirkelns slutpunkt X (diameter).'),
+        num('Z', 'Z', 'ABS', 'Cirkelns slutpunkt Z.'),
+        num('I', 'I', 'ink', 'Mittpunktens läge i X, räknat från startpunkten och i RADIE (inte diameter), som i G-kod.'),
+        num('K', 'K', 'ink', 'Mittpunktens läge i Z, räknat från startpunkten.'),
+        tog('dir', 'Riktning', [['G2', 'G2 medurs'], ['G3', 'G3 moturs']], 'G2 = medurs, G3 = moturs, sett i simuleringens vy (X uppåt, Z åt höger).'),
+        num('F', 'F', 'mm/v', 'Matning.'),
+      ],
+    },
+    cirr: {
+      name: 'Cirkel radie', group: 'rak', icon: 'cirkel', path: null,
+      fields: [
+        num('X', 'X', 'ABS', 'Cirkelns slutpunkt X (diameter).'),
+        num('Z', 'Z', 'ABS', 'Cirkelns slutpunkt Z.'),
+        num('R', 'R', 'mm', 'Cirkelns radie. Positiv = den korta bågen, negativ = den långa.'),
+        tog('dir', 'Riktning', [['G2', 'G2 medurs'], ['G3', 'G3 moturs']], 'G2 = medurs, G3 = moturs, sett i simuleringens vy (X uppåt, Z åt höger).'),
+        num('F', 'F', 'mm/v', 'Matning.'),
+      ],
+    },
+    kontur: {
+      name: 'Kontur', group: 'kontur', icon: 'kontur', path: null,
+      fields: [], // egen editor i appen
+    },
+    ksvarv: {
+      name: 'Svarvning', group: 'kontur', icon: 'ksvarv', path: pathKontur,
+      fields: [
+        ...T_F_V,
+        { k: 'KN', label: 'Kontur', type: 'kref', help: 'Vilken kontur som ska svarvas. Konturen måste ligga före i programmet (Kontur svarvn → Ny kontur).' },
+        tog('bearb', 'Bearbetning', [['grov', '▽'], ['fin', '▽▽▽'], ['kompl', '▽+▽▽▽']], 'Tryck i fältet för att växla. ▽ = grov, ▽▽▽ = fin längs konturen, ▽+▽▽▽ = båda.'),
+        tog('sida', 'Läge', [['utv', 'utvändig'], ['inv', 'invändig']], 'Tryck i fältet för att växla. Utvändig kontur eller invändig (i ett hål).'),
+        tog('lage', '', [['längs', 'längs'], ['plan', 'plan']], 'Längs: skären går i Z. (Plan finns inte i tränaren än.)'),
+        num('X0', 'XA', 'ABS', 'Råämnets diameter där grovningen börjar. Utvändig: ytterdiametern. Invändig: hålets diameter.', { show: isRough }),
+        num('D', 'D', 'mm', 'Största skärdjup per grovskär (radiellt).', { show: isRough }),
+        num('UX', 'UX', 'mm', 'Finbearbetningsmån i X som grovningen lämnar (per sida i tränaren).', { show: isRough }),
+        num('UZ', 'UZ', 'mm', 'Finbearbetningsmån i Z som grovningen lämnar.', { show: isRough }),
+      ],
+    },
     verktyg: {
       name: 'Verktyg', group: 'rak', icon: 'verktyg', path: null,
       fields: [
@@ -142,6 +181,15 @@
     borr: { T: 'krtholsbor16,5sva', F: 0.1, V: 1000, vs: 'S', Z0: 0, Z1: -30, spon: 'nej', DP: 10 },
     gcent: { T: 'GÄNGTAPP_M10', P: 1.5, V: 300, vs: 'S', Z0: 0, Z1: -15 },
     verktyg: { T: 'FINSKAR_UTV', V: 150, vs: 'V' },
+    cirm: { X: 50, Z: -20, I: 0, K: -5, dir: 'G2', F: 0.1 },
+    cirr: { X: 50, Z: -20, R: 5, dir: 'G2', F: 0.1 },
+    kontur: { namn: 'KONTUR_1', X0: 0, Z0: 0, el: [
+      { typ: 'rak', dir: 'X', X: 40, Z: 0, ov: 'FS', ovv: 1 },
+      { typ: 'rak', dir: 'Z', X: 40, Z: -20, ov: '', ovv: 0 },
+      { typ: 'rak', dir: 'X', X: 50, Z: -20, ov: '', ovv: 0 },
+      { typ: 'rak', dir: 'Z', X: 50, Z: -35, ov: '', ovv: 0 },
+      { typ: 'rak', dir: 'X', X: 60, Z: -35, ov: '', ovv: 0 }] },
+    ksvarv: { T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', KN: '', bearb: 'grov', sida: 'utv', lage: 'längs', X0: 60, D: 2, UX: 0.2, UZ: 0.1 },
     rak: { X: 60, Z: 2, G: '0', F: 0.15 },
   };
 
@@ -162,6 +210,10 @@
       case 'gcent': return `T=${b.T} P=${fmtN(b.P)} ${vsTxt(b)} Z1=${fmtN(b.Z1)}`;
       case 'verktyg': return `T=${b.T} ${vsTxt(b)}`;
       case 'rak': return `X${fmtN(b.X)} Z${fmtN(b.Z)} ${b.G === '0' ? 'snabbgång' : 'F' + fmtN(b.F) + '/v'}`;
+      case 'cirm': return `${b.dir} X${fmtN(b.X)} Z${fmtN(b.Z)} I${fmtN(b.I)} K${fmtN(b.K)} F${fmtN(b.F)}/v`;
+      case 'cirr': return `${b.dir} X${fmtN(b.X)} Z${fmtN(b.Z)} R${fmtN(b.R)} F${fmtN(b.F)}/v`;
+      case 'kontur': return `${b.namn}  start X${fmtN(b.X0)} Z${fmtN(b.Z0)}  ${(b.el || []).length} element`;
+      case 'ksvarv': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} ${b.lage} ${b.KN || '?'}${b.sida === 'inv' ? ' inv' : ''}`;
       default: return '';
     }
   }
@@ -172,6 +224,9 @@
     if (b.cyc === 'gcent') return 'Gänga centrum';
     if (b.cyc === 'verktyg') return 'Verktyg';
     if (b.cyc === 'rak') return 'Rak';
+    if (b.cyc === 'cirm' || b.cyc === 'cirr') return 'Cirkel';
+    if (b.cyc === 'kontur') return 'Kontur';
+    if (b.cyc === 'ksvarv') return 'Svarva';
     return b.cyc;
   }
   function listSym(b) { return b.bearb ? SYM[b.bearb] : ''; }
@@ -350,6 +405,142 @@
     ];
   }
 
+
+  // ---------------------------------------------------------------- geometri
+  // Punkter i (z, r): z åt höger, r (radie) uppåt. G2 = medurs i den vyn.
+  function arcByRadius(a, b, R, dir) {
+    const dz = b.z - a.z, dr = b.r - a.r, L = Math.hypot(dz, dr);
+    const Ra = Math.abs(R);
+    if (!(L > 1e-9) || !(Ra > 0) || L > 2 * Ra + 1e-6) return null;
+    const h = Math.sqrt(Math.max(0, Ra * Ra - (L / 2) * (L / 2)));
+    const nz = -dr / L, nr = dz / L; // vänsternormal
+    let sgn = dir === 'G2' ? -1 : 1;
+    if (R < 0) sgn = -sgn;
+    const c = { z: (a.z + b.z) / 2 + sgn * nz * h, r: (a.r + b.r) / 2 + sgn * nr * h };
+    return arcByCenter(a, b, c, dir);
+  }
+  function arcByCenter(a, b, c, dir) {
+    const R = Math.hypot(a.z - c.z, a.r - c.r);
+    let a1 = Math.atan2(a.r - c.r, a.z - c.z), a2 = Math.atan2(b.r - c.r, b.z - c.z);
+    if (dir === 'G2') { while (a2 >= a1 - 1e-9) a2 -= 2 * Math.PI; } else { while (a2 <= a1 + 1e-9) a2 += 2 * Math.PI; }
+    const n = Math.max(2, Math.ceil(Math.abs(a2 - a1) / (Math.PI / 36)));
+    const pts = [];
+    for (let i = 1; i <= n; i++) { const t = a1 + (a2 - a1) * (i / n); pts.push({ z: c.z + R * Math.cos(t), r: c.r + R * Math.sin(t) }); }
+    pts[pts.length - 1] = { z: b.z, r: b.r };
+    return { pts, c, R, endErr: Math.abs(Math.hypot(b.z - c.z, b.r - c.r) - R) };
+  }
+
+  // Konturen som polylinje med fas/radie i hörnen mellan raka element.
+  function contourPoints(k) {
+    const warns = [];
+    const segs = [];
+    let cur = { z: +k.Z0, r: (+k.X0) / 2 };
+    (k.el || []).forEach((e, i) => {
+      const b = { z: +e.Z, r: (+e.X) / 2 };
+      if (!isFinite(b.z) || !isFinite(b.r)) { warns.push(`Element ${i + 1}: X eller Z saknas.`); return; }
+      if (e.typ === 'cirkel') {
+        const arc = arcByRadius(cur, b, +e.R, e.dir || 'G2');
+        if (!arc) { warns.push(`Element ${i + 1} (cirkel): radien R=${e.R} räcker inte mellan punkterna.`); segs.push({ type: 'line', a: cur, b, el: i, ov: e.ov, ovv: e.ovv }); }
+        else segs.push({ type: 'arc', a: cur, b, pts: arc.pts, el: i, ov: e.ov, ovv: e.ovv });
+      } else segs.push({ type: 'line', a: cur, b, el: i, ov: e.ov, ovv: +e.ovv || 0 });
+      cur = b;
+    });
+    // hörn
+    const out = [{ z: +k.Z0, r: (+k.X0) / 2, el: -1 }];
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i], nx = segs[i + 1];
+      let end = s.b, extra = [];
+      if (nx && s.ov && s.ovv > 0) {
+        if (s.type === 'line' && nx.type === 'line') {
+          const L1 = Math.hypot(s.b.z - s.a.z, s.b.r - s.a.r), L2 = Math.hypot(nx.b.z - nx.a.z, nx.b.r - nx.a.r);
+          const u = { z: (s.b.z - s.a.z) / L1, r: (s.b.r - s.a.r) / L1 }, v = { z: (nx.b.z - nx.a.z) / L2, r: (nx.b.r - nx.a.r) / L2 };
+          const cr = u.z * v.r - u.r * v.z, dot = Math.max(-1, Math.min(1, u.z * v.z + u.r * v.r));
+          const phi = Math.acos(dot);
+          if (phi > 1e-3) {
+            const t = s.ov === 'R' ? s.ovv * Math.tan(phi / 2) : s.ovv;
+            if (t < L1 - 1e-6 && t < L2 - 1e-6) {
+              end = { z: s.b.z - u.z * t, r: s.b.r - u.r * t };
+              const nb = { z: s.b.z + v.z * t, r: s.b.r + v.r * t };
+              if (s.ov === 'R') {
+                const sg = cr > 0 ? 1 : -1;
+                const c = { z: end.z + sg * -u.r * s.ovv, r: end.r + sg * u.z * s.ovv };
+                const arc = arcByCenter(end, nb, c, cr > 0 ? 'G3' : 'G2');
+                extra = arc.pts;
+              } else extra = [nb];
+              nx.a = nb;
+            } else warns.push(`Element ${s.el + 1}: ${s.ov === 'R' ? 'radien' : 'fasen'} ${s.ovv} får inte plats.`);
+          }
+        } else warns.push(`Element ${s.el + 1}: fas/radie mot en cirkel finns inte i tränaren, hörnet blir skarpt.`);
+      }
+      if (s.type === 'arc') {
+        // båge: om startpunkten flyttats av föregående övergång, räkna om
+        s.pts.forEach((p, j) => { if (j < s.pts.length - 1) out.push(Object.assign({ el: s.el }, p)); });
+        out.push(Object.assign({ el: s.el }, end));
+      } else out.push(Object.assign({ el: s.el }, end));
+      extra.forEach((p) => out.push(Object.assign({ el: s.el, ov: true }, p)));
+    }
+    return { pts: out, warns };
+  }
+
+  function pathKontur(b, H, t, warn, tag, prog) {
+    const pts = [];
+    const k = (prog.blocks || []).find((x) => x.cyc === 'kontur' && x.namn === b.KN);
+    if (!k) { warn(`${tag}: konturen "${b.KN || ''}" finns inte. Lägg en kontur före (Kontur svarvn → Ny kontur).`); return pts; }
+    if (b.lage === 'plan') { warn(`${tag}: konturplansvarvning finns inte i tränaren än, välj längs.`); return pts; }
+    const cp = contourPoints(k);
+    cp.warns.forEach((w) => warn(`${tag} (${k.namn}): ${w}`));
+    const P = cp.pts;
+    if (P.length < 2) { warn(`${tag}: konturen har inga element.`); return pts; }
+    const ext = b.sida !== 'inv';
+    const dir = ext ? 1 : -1;
+    const SC = H.SC;
+    const rough = b.bearb !== 'fin', fin = b.bearb !== 'grov';
+    const ux = b.bearb === 'fin' ? 0 : (+b.UX || 0), uz = b.bearb === 'fin' ? 0 : (+b.UZ || 0);
+    const zFront = Math.max(...P.map((p) => p.z)) + SC;
+    // ficka? (utvändigt: radien får inte minska inåt)
+    for (let i = 1; i < P.length; i++) {
+      if (P[i].z < P[i - 1].z - 1e-6 && dir * (P[i].r - P[i - 1].r) < -1e-6) { warn(`${tag}: konturen har en ficka (underskärning). Grovningen lämnar material där, finsvarvningen tar resten.`); break; }
+    }
+    const f = (p, rr) => (ext ? p.r + ux - rr : rr - (p.r - ux));
+    const zStop = (rr) => {
+      if (f(P[0], rr) >= 0) return null;
+      for (let i = 1; i < P.length; i++) {
+        const fa = f(P[i - 1], rr), fb = f(P[i], rr);
+        if (fa < 0 && fb >= 0) { const q = -fa / (fb - fa); return P[i - 1].z + q * (P[i].z - P[i - 1].z); }
+      }
+      return P[P.length - 1].z;
+    };
+    if (rough) {
+      const D = +b.D;
+      if (!(D > 0)) { warn(`${tag}: D (skärdjup) saknas.`); return pts; }
+      const rStock = (+b.X0) / 2;
+      const rLim = ext ? Math.min(...P.map((p) => p.r)) + ux : Math.max(...P.map((p) => p.r)) - ux;
+      const total = ext ? rStock - rLim : rLim - rStock;
+      if (total > 1e-6) {
+        const n = Math.ceil(total / D - 1e-9), step = total / n;
+        for (let i = 1; i <= n; i++) {
+          const rr = rStock - dir * step * i;
+          const zs = zStop(rr);
+          if (zs == null) continue;
+          const zEnd = zs + uz;
+          if (zEnd >= zFront - SC - 1e-6) continue;
+          const x = 2 * rr;
+          pts.push({ x, z: zFront, rapid: true });
+          pts.push({ x, z: zEnd, rapid: false });
+          pts.push({ x: x + dir * 1, z: zEnd + 0.5, rapid: false });
+          pts.push({ x: x + dir * 1, z: zFront, rapid: true });
+        }
+      } else if (total < -1e-6) warn(`${tag}: XA (råämnet) ligger redan innanför konturen.`);
+    }
+    if (fin) {
+      pts.push({ x: 2 * P[0].r, z: P[0].z + SC, rapid: true });
+      P.forEach((p) => pts.push({ x: 2 * p.r, z: p.z, rapid: false }));
+      const last = P[P.length - 1];
+      pts.push({ x: Math.max(0, 2 * last.r + dir * 2 * SC), z: last.z, rapid: false });
+    }
+    return pts;
+  }
+
   function rpmFor(mv, H) {
     if (mv.S) return Math.min(mv.S, H.S1 || 1e9);
     const d = Math.max(Math.abs(mv.xAvg || mv.x), 1);
@@ -401,6 +592,22 @@
         push(+b.X, +b.Z, b.G === '0');
         return;
       }
+      if (b.cyc === 'cirm' || b.cyc === 'cirr') {
+        if (!curT) { warn(`${tag}: inget verktyg valt. Lägg ett Verktyg-steg (Rak Cirkel → Verktyg) före.`); return; }
+        ctx = Object.assign({}, ctx, { block: bi, F: +b.F, label: 'Cirkel' });
+        const a = { z: pos.z, r: pos.x / 2 }, e = { z: +b.Z, r: (+b.X) / 2 };
+        let arc;
+        if (b.cyc === 'cirm') {
+          arc = arcByCenter(a, e, { z: a.z + (+b.K), r: a.r + (+b.I) }, b.dir);
+          if (arc.endErr > 0.01) warn(`${tag}: slutpunkten ligger ${arc.endErr.toFixed(3)} mm utanför cirkeln. Kontrollera X, Z, I och K.`);
+        } else {
+          arc = arcByRadius(a, e, +b.R, b.dir);
+          if (!arc) { warn(`${tag}: radien R=${b.R} räcker inte från startpunkten till slutpunkten.`); push(+b.X, +b.Z, false); return; }
+        }
+        arc.pts.forEach((p) => push(2 * p.r, p.z, false));
+        return;
+      }
+      if (b.cyc === 'kontur') return;
       const t = toolMap[b.T];
       if (!t) { warn(`${tag}: verktyget "${b.T}" finns inte i verktygslistan.`); return; }
       if (b.vs !== 'S' && b.V > 450) warn(`${tag}: V = ${b.V} m/min är väldigt högt. Kontrollera skärdatan.`);
@@ -415,7 +622,7 @@
         label: def.name,
       };
       if (b.cyc === 'verktyg') return;
-      const pts = def.path(b, H, t, warn, tag);
+      const pts = def.path(b, H, t, warn, tag, prog);
       if (!pts.length) return;
       approach(pts[0]);
       pts.forEach(p => {
@@ -454,7 +661,7 @@
 
   function newBlock(cyc) { return Object.assign({ cyc }, JSON.parse(JSON.stringify(DEFAULTS[cyc] || {}))); }
 
-  const API = { CYCLES, DEFAULTS, SYM, buildPath, summary, listName, listSym, newBlock, fmtN };
+  const API = { CYCLES, DEFAULTS, SYM, buildPath, summary, listName, listSym, newBlock, fmtN, contourPoints };
   root.ST_CYCLES = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

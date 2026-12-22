@@ -43,6 +43,23 @@
         { cyc: 'sv1', T: 'SLÄTSTÅL_INV_20', F: 0.2, V: 70, vs: 'V', bearb: 'kompl', sida: 'inv', lage: 'längs', X0: 33, Z0: 0, X1: 35, Z1: -25, D: 1, UX: 0.1, UZ: 0.05 },
       ],
     },
+    'OVNING_2_KONTUR': {
+      header: header({ amne: 'cyl', XA: 50, XI: 0, ZA: 1, ZI: 70, ZB: -48 }),
+      blocks: [
+        { cyc: 'sv1', T: 'FINSKAR_UTV', F: 0.1, V: 200, vs: 'V', bearb: 'fin', sida: 'utv', lage: 'plan', X0: 52, Z0: 1, X1: -1.6, Z1: 0, D: 1, UX: 0, UZ: 0 },
+        { cyc: 'kontur', namn: 'AXELTAPP', X0: 0, Z0: 0, el: [
+          { typ: 'rak', dir: 'X', X: 24, Z: 0, ov: 'FS', ovv: 1 },
+          { typ: 'rak', dir: 'Z', X: 24, Z: -12, ov: 'R', ovv: 1 },
+          { typ: 'rak', dir: 'XZ', X: 32, Z: -18, ov: '', ovv: 0 },
+          { typ: 'rak', dir: 'Z', X: 32, Z: -25, ov: '', ovv: 0 },
+          { typ: 'cirkel', X: 40, Z: -29, R: 4, dir: 'G2', ov: '', ovv: 0 },
+          { typ: 'rak', dir: 'Z', X: 40, Z: -38, ov: '', ovv: 0 },
+          { typ: 'rak', dir: 'X', X: 50, Z: -38, ov: '', ovv: 0 }] },
+        { cyc: 'ksvarv', T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', KN: 'AXELTAPP', bearb: 'grov', sida: 'utv', lage: 'längs', X0: 50, D: 2, UX: 0.2, UZ: 0.1 },
+        { cyc: 'ksvarv', T: 'FINSKAR_UTV', F: 0.1, V: 220, vs: 'V', KN: 'AXELTAPP', bearb: 'fin', sida: 'utv', lage: 'längs', X0: 50, D: 2, UX: 0.2, UZ: 0.1 },
+        { cyc: 'avst', T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', Z0: -42, X1: -1 },
+      ],
+    },
     'OVNING_1_BUSSNING': {
       header: header({ amne: 'cyl', XA: 60, XI: 0, ZA: 1, ZI: 80, ZB: -50 }),
       blocks: [
