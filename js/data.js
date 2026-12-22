@@ -60,6 +60,16 @@
         { cyc: 'avst', T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', Z0: -42, X1: -1 },
       ],
     },
+    'OVNING_3_VINKEL': {
+      header: header({ amne: 'cyl', XA: 60, XI: 0, ZA: 1, ZI: 75, ZB: -50 }),
+      blocks: [
+        { cyc: 'sv1', T: 'FINSKAR_UTV', F: 0.1, V: 200, vs: 'V', bearb: 'fin', sida: 'utv', lage: 'plan', X0: 62, Z0: 1, X1: -1.6, Z1: 0, D: 1, UX: 0, UZ: 0 },
+        { cyc: 'sv1', T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', bearb: 'kompl', sida: 'utv', lage: 'längs', X0: 60, Z0: 0, X1: 50, Z1: -40, D: 2, UX: 0.2, UZ: 0.1 },
+        { cyc: 'sv3', T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', bearb: 'grov', sida: 'utv', lage: 'längs', X0: 50, Z0: 0, X1: 36, Z1: -20, A1: 2, A2: 20, K1: 'FS', V1: 1, K2: 'R', V2: 1, K3: 'FS', V3: 0.5, D: 2, UX: 0.2, UZ: 0.1 },
+        { cyc: 'sv3', T: 'FINSKAR_UTV', F: 0.1, V: 220, vs: 'V', bearb: 'fin', sida: 'utv', lage: 'längs', X0: 50, Z0: 0, X1: 36, Z1: -20, A1: 2, A2: 20, K1: 'FS', V1: 1, K2: 'R', V2: 1, K3: 'FS', V3: 0.5, D: 2, UX: 0.2, UZ: 0.1 },
+        { cyc: 'frist', T: 'FINSKAR_UTV', F: 0.08, V: 150, vs: 'V', typ: 'E', X0: 50, Z0: -40, B: 4, DJ: 0.4, DJ2: 0.2, R: 1, A: 15 },
+      ],
+    },
     'OVNING_1_BUSSNING': {
       header: header({ amne: 'cyl', XA: 60, XI: 0, ZA: 1, ZI: 80, ZB: -50 }),
       blocks: [

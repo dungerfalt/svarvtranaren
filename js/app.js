@@ -74,9 +74,9 @@
     'Positio-\nner': 'Borra på flera positioner (kräver C-axel). Finns inte i tränaren än.',
     'Svarvning\n1': 'Nytt steg Svarvning 1: en enkel ansats (rektangel) längs eller plan, utan faser.',
     'Svarvning\n2': 'Nytt steg Svarvning 2: ansats med fas/radie i hörnen (FS1, R2, FS3).',
-    'Svarvning\n3': 'Svarvning 3 med vinklade ansatser. Finns inte i tränaren än.',
+    'Svarvning\n3': 'Nytt steg Svarvning 3: ansats med konvinkel α1, lutande ansats α2 och fas eller radie i tre hörn.',
     'Spår': 'Nytt steg Spår: sticker ett spår med stickstål, flera stick bredvid varandra om spåret är bredare än stålet.',
-    'Fri-\nstick': 'Fristick (gängfrigång) enligt standard. Finns inte i tränaren än.',
+    'Fri-\nstick': 'Nytt steg Fristick: frigång vid en ansats (form E/F enligt DIN 509) eller gängfrigång. Måtten tar du från ritningen.',
     'Gänga': 'Nytt steg Gänga: svarvar en gänga i flera skär med minskande djup.',
     'Avstick': 'Nytt steg Avstick: sticker av detaljen från ämnet.',
     'Ny\nkontur': 'Öppnar kontureditorn: ge konturen ett namn, en startpunkt och bygg profilen med raka linjer och cirklar.',
@@ -318,11 +318,12 @@
     const s = (inner) => `<svg width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="#1d3d6b" stroke-width="1.6">${inner}</svg>`;
     if (!b) return s('<text x="5" y="15" font-size="13" fill="#1d3d6b" stroke="none" font-weight="bold">P</text>');
     switch (b.cyc) {
-      case 'sv1': case 'sv2':
+      case 'sv1': case 'sv2': case 'sv3':
         return b.lage === 'plan' ? s('<path d="M3 3h6v14H3"/><path d="M14 2v16" stroke="#c33"/>')
           : (b.sida === 'inv' ? s('<path d="M2 4h18M2 16h18"/><path d="M2 8h10v4H2" stroke="#c33"/>')
             : s('<path d="M2 17h18M2 13h8l2-3h8" /><path d="M2 9h18" stroke="#c33" stroke-dasharray="2 2"/>'));
       case 'spar': return s('<path d="M2 6h7v8h4V6h7"/>');
+      case 'frist': return s('<path d="M2 6h9l2 4h3V2"/><path d="M2 16h18"/>');
       case 'gang': return s('<path d="M2 6l2 4 2-4 2 4 2-4 2 4 2-4 2 4 2-4"/><path d="M2 15h18"/>');
       case 'avst': return s('<path d="M2 5h18M2 15h18"/><path d="M11 1v18" stroke="#c33"/>');
       case 'borr': case 'gcent': return s('<path d="M2 10h12l5-3v6l-5-3"/><path d="M4 7h9M4 13h9"/>');
@@ -386,8 +387,8 @@
         { t: 'Borra\nBrotsch', a: notYet('Borra Brotsch') }, { t: 'Positio-\nner', a: notYet('Positioner (C-axel)') }];
       case 'svarva': return [
         { t: 'Svarvning\n1', a: () => newCycle('sv1') }, { t: 'Svarvning\n2', a: () => newCycle('sv2') },
-        { t: 'Svarvning\n3', a: notYet('Svarvning 3 (vinklar)') }, { t: 'Spår', a: () => newCycle('spar') },
-        { t: 'Fri-\nstick', a: notYet('Fristick') }, { t: 'Gänga', a: () => newCycle('gang') },
+        { t: 'Svarvning\n3', a: () => newCycle('sv3') }, { t: 'Spår', a: () => newCycle('spar') },
+        { t: 'Fri-\nstick', a: () => newCycle('frist') }, { t: 'Gänga', a: () => newCycle('gang') },
         { t: 'Avstick', a: () => newCycle('avst') }];
       case 'kontur': return [{ t: 'Ny\nkontur', a: () => newCycle('kontur') }, { t: 'Svarvning', a: () => newCycle('ksvarv') }, { t: 'Kontur-\ninstick', a: notYet('Konturinstick') }, { t: 'Instick-\nsvarvning', a: notYet('Instickssvarvning') }];
       case 'diverse': return [
@@ -814,17 +815,28 @@
     $('#sMain').innerHTML = `<div class="simv"><canvas id="simCv"></canvas>
       <div class="simstat"><div id="ssX"></div><div id="ssP"></div><div id="ssB"></div><div id="ssT"></div>
       <div id="ssZ"></div><div>0-pkt.ff ${gNum(p.header.G)} ${esc(p.header.G)}</div><div id="ssTool"></div><div>D1</div></div>
-      <div class="simmsg" id="ssMsg"></div><div id="ssWarn"></div></div>`;
+      <div class="simmsg" id="ssMsg"></div><div id="ssWarn"></div>
+      <div class="simspeed"><span>Hastighet</span><button data-sp="-">−</button><input type="range" id="spR" min="0" max="${SPEEDS.length - 1}" step="1"><button data-sp="+">+</button><b id="spT"></b></div></div>`;
     const cv = $('#simCv');
     cv.width = cv.offsetWidth; cv.height = cv.offsetHeight;
     sim = new window.ST_Sim(cv, { onUpdate: simStatus, onDone: () => { simStatus(sim.status()); render(); } });
     sim.load(p, DB.tools);
+    const setSp = (i) => {
+      i = Math.max(0, Math.min(SPEEDS.length - 1, i)); DB.simSpeed = i; save();
+      sim.speed = SPEEDS[i] === 'MAX' ? 100000 : SPEEDS[i];
+      $('#spR').value = i; $('#spT').textContent = SPEEDS[i] === 'MAX' ? 'MAX' : '×' + SPEEDS[i];
+      sim.emit();
+    };
+    setSp(DB.simSpeed == null ? 5 : DB.simSpeed);
+    $('#spR').addEventListener('input', (e) => setSp(+e.target.value));
+    document.querySelectorAll('.simspeed [data-sp]').forEach((b) => b.addEventListener('click', () => setSp(DB.simSpeed + (b.dataset.sp === '+' ? 1 : -1))));
     if (sim.warnings.length) {
       $('#ssWarn').innerHTML = `<div class="simwarn"><b>Kontrollera programmet:</b><br>${sim.warnings.map((w) => '⚠ ' + esc(w.msg)).join('<br>')}</div>`;
     }
     setupPan(cv);
     simStatus(sim.status());
   }
+  const SPEEDS = [1, 2, 5, 10, 20, 50, 100, 250, 500, 'MAX'];
   function fmtTime(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`; }
   function simStatus(st) {
     if (!$('#ssX')) return;
@@ -839,7 +851,7 @@
     else {
       m.className = 'simmsg';
       m.textContent = st.done ? `Simulering klar. Bearbetningstid ${fmtTime(st.total)}.`
-        : st.running ? `Simulering pågår  ×${st.speed}${st.single ? '  enkelblock' : ''}`
+        : st.running ? `Simulering pågår  ${st.speed >= 100000 ? 'MAX' : '×' + st.speed}${st.single ? '  enkelblock' : ''}`
           : (st.time > 0 ? 'Simulering stoppad. Tryck ◇ för att fortsätta.' : 'Simulering startberedd');
     }
     if (S.view === 'sim' && !S.simSub) {
@@ -864,8 +876,8 @@
       { t: 'Zoom\n+', a: () => { sim.zoom *= 1.3; sim.draw(); } },
       { t: 'Zoom\n−', a: () => { sim.zoom /= 1.3; sim.draw(); } },
       { t: 'Auto-\nzoom', a: () => { sim.zoom = 1; sim.pan = { x: 0, y: 0 }; sim.draw(); } },
-      { t: 'Snabbare', a: () => { sim.speed = Math.min(512, sim.speed * 2); sim.emit(); } },
-      { t: 'Lång-\nsammare', a: () => { sim.speed = Math.max(0.25, sim.speed / 2); sim.emit(); } },
+      { t: 'Snabbare', a: () => { const b = document.querySelector('.simspeed [data-sp="+"]'); if (b) b.click(); } },
+      { t: 'Lång-\nsammare', a: () => { const b = document.querySelector('.simspeed [data-sp="-"]'); if (b) b.click(); } },
       { t: 'Enkel-\nblock', on: sim.single, a: () => { sim.single = !sim.single; sim.emit(); render(); } },
       null,
       { t: 'Tillbaka', a: () => { S.simSub = false; render(); } },

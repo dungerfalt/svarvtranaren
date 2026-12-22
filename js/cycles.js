@@ -61,6 +61,44 @@
     },
     sv1: { name: 'Svarvning 1', group: 'svarva', icon: 'sv', fields: SV_FIELDS(false), path: pathSvarv },
     sv2: { name: 'Svarvning 2', group: 'svarva', icon: 'sv', fields: SV_FIELDS(true), path: pathSvarv },
+    sv3: {
+      name: 'Svarvning 3', group: 'svarva', icon: 'sv', path: pathSv3,
+      fields: [
+        ...T_F_V,
+        tog('bearb', 'Bearbetning', [['grov', '▽'], ['fin', '▽▽▽'], ['kompl', '▽+▽▽▽']], 'Tryck i fältet för att växla. ▽ = grov, ▽▽▽ = fin, ▽+▽▽▽ = båda.'),
+        tog('sida', 'Läge', [['utv', 'utvändig'], ['inv', 'invändig']], 'Tryck i fältet för att växla. Utvändig ansats eller invändig (i ett hål).'),
+        tog('lage', '', [['längs', 'längs'], ['plan', 'plan']], 'Längs: skären går i Z. (Plan finns inte i tränaren än.)'),
+        num('X0', 'X0', 'ABS', 'Startdiameter: ämnets diameter (utvändigt) eller hålets diameter (invändigt).'),
+        num('Z0', 'Z0', 'ABS', 'Ansatsens början i Z, oftast planytan 0.'),
+        num('X1', 'X1', 'ABS', 'Diametern vid Z0 (där den koniska/cylindriska ytan börjar).'),
+        num('Z1', 'Z1', 'ABS', 'Där ytan slutar och ansatsen börjar.'),
+        num('A1', 'α1', '°', 'Konvinkel för ytan mellan Z0 och Z1. 0 = cylindrisk. Positiv: diametern växer in mot ansatsen (utvändigt) / minskar (invändigt).'),
+        num('A2', 'α2', '°', 'Ansatsens lutning från lodrätt. 0 = rak (90°) ansats. Positiv: ansatsen lutar in mot chucken.'),
+        tog('K1', 'Hörn 1', [['FS', 'FS1 fas'], ['R', 'R1 radie']], 'Tryck för att växla mellan fas och radie i hörn 1 (vid Z0 på X1).'),
+        num('V1', 'FS1/R1', 'mm', 'Fasens längd eller radiens storlek i hörn 1. 0 = skarpt hörn.'),
+        tog('K2', 'Hörn 2', [['FS', 'FS2 fas'], ['R', 'R2 radie']], 'Tryck för att växla mellan fas och radie i hörn 2 (där ytan möter ansatsen).'),
+        num('V2', 'FS2/R2', 'mm', 'Fasens längd eller radiens storlek i hörn 2. 0 = skarpt hörn.'),
+        tog('K3', 'Hörn 3', [['FS', 'FS3 fas'], ['R', 'R3 radie']], 'Tryck för att växla mellan fas och radie i hörn 3 (ansatsens ytterkant).'),
+        num('V3', 'FS3/R3', 'mm', 'Fasens längd eller radiens storlek i hörn 3. 0 = skarpt hörn.'),
+        num('D', 'D', 'mm', 'Största skärdjup per grovskär (radiellt).', { show: isRough }),
+        num('UX', 'UX', 'mm', 'Finbearbetningsmån i X (per sida i tränaren).', { show: isRough }),
+        num('UZ', 'UZ', 'mm', 'Finbearbetningsmån i Z.', { show: isRough }),
+      ],
+    },
+    frist: {
+      name: 'Fristick', group: 'svarva', icon: 'frist', path: pathFristick,
+      fields: [
+        ...T_F_V,
+        tog('typ', 'Form', [['E', 'Form E (DIN 509)'], ['F', 'Form F (DIN 509)'], ['G', 'Gängfrigång']], 'Tryck för att växla. E: frigång i cylindern vid en ansats. F: även in i ansatsens planyta. Gängfrigång: där en gänga ska ta slut.'),
+        num('X0', 'X0', 'ABS', 'Cylinderns diameter där fristicket ligger.'),
+        num('Z0', 'Z0', 'ABS', 'Ansatsens planyta (där fristicket slutar).'),
+        num('B', 'B', 'mm', 'Fristickets bredd i Z, mätt från ansatsen. Ta måttet från ritningen eller DIN-tabellen.'),
+        num('DJ', 't1', 'mm', 'Djup i cylindern (radiellt). Från ritningen eller DIN-tabellen.'),
+        num('DJ2', 't2', 'mm', 'Djup in i ansatsens planyta (form F).', { show: (b) => b.typ === 'F' }),
+        num('R', 'R', 'mm', 'Radie i botten mot ansatsen.'),
+        num('A', 'α', '°', 'Utloppets vinkel mot detaljens axel (DIN 509: 15°). Kontrollera mot ritningen.'),
+      ],
+    },
     spar: {
       name: 'Spår', group: 'svarva', icon: 'spar', path: pathSpar,
       fields: [
@@ -175,6 +213,8 @@
   const DEFAULTS = {
     sv1: { T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', bearb: 'grov', sida: 'utv', lage: 'längs', X0: 60, Z0: 0, X1: 50, Z1: -20, D: 2, UX: 0.2, UZ: 0.1 },
     sv2: { T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', bearb: 'grov', sida: 'utv', lage: 'längs', X0: 60, Z0: 0, X1: 50, Z1: -20, D: 2, UX: 0.2, UZ: 0.1, FS1: 0.5, R2: 0, FS3: 0.5 },
+    sv3: { T: 'GROVSKAR', F: 0.25, V: 180, vs: 'V', bearb: 'kompl', sida: 'utv', lage: 'längs', X0: 60, Z0: 0, X1: 44, Z1: -20, A1: 3, A2: 15, K1: 'FS', V1: 1, K2: 'R', V2: 1, K3: 'FS', V3: 0.5, D: 2, UX: 0.2, UZ: 0.1 },
+    frist: { T: 'FINSKAR_UTV', F: 0.08, V: 150, vs: 'V', typ: 'E', X0: 40, Z0: -20, B: 4, DJ: 0.4, DJ2: 0.2, R: 1, A: 15 },
     spar: { T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', sida: 'utv', X0: 50, Z0: -10, B: 3, DJ: 2 },
     gang: { T: 'Gängstål_UTV_3.0', P: 1.5, V: 100, vs: 'V', sida: 'utv', X0: 50, Z0: 0, Z1: -15, H1: 0.92, NN: 6, LW: 3 },
     avst: { T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', Z0: -40, X1: -1 },
@@ -204,6 +244,8 @@
       case 'sv1': case 'sv2':
         return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} ${b.lage}${b.lage === 'plan' ? ' X0=' + fmtN(b.X0) : ''}${b.sida === 'inv' ? ' inv' : ''}`;
       case 'spar': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} B=${fmtN(b.B)} T=${fmtN(b.DJ)}`;
+      case 'sv3': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} ${b.lage} α1=${fmtN(b.A1)} α2=${fmtN(b.A2)}${b.sida === 'inv' ? ' inv' : ''}`;
+      case 'frist': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} form ${b.typ === 'G' ? 'gänga' : b.typ} Z0=${fmtN(b.Z0)}`;
       case 'gang': return `T=${b.T} P=${fmtN(b.P)} ${vsTxt(b)} ${b.sida === 'inv' ? 'inv' : 'utv'} Z1=${fmtN(b.Z1)}`;
       case 'avst': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} Z0=${fmtN(b.Z0)}`;
       case 'borr': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} Z0=${fmtN(b.Z0)} Z1=${fmtN(b.Z1)}`;
@@ -219,7 +261,7 @@
   }
 
   function listName(b) {
-    if (b.cyc === 'sv1' || b.cyc === 'sv2' || b.cyc === 'spar' || b.cyc === 'gang' || b.cyc === 'avst') return 'Svarva';
+    if (b.cyc === 'sv1' || b.cyc === 'sv2' || b.cyc === 'sv3' || b.cyc === 'frist' || b.cyc === 'spar' || b.cyc === 'gang' || b.cyc === 'avst') return 'Svarva';
     if (b.cyc === 'borr') return 'Borra centrum';
     if (b.cyc === 'gcent') return 'Gänga centrum';
     if (b.cyc === 'verktyg') return 'Verktyg';
@@ -491,6 +533,12 @@
     cp.warns.forEach((w) => warn(`${tag} (${k.namn}): ${w}`));
     const P = cp.pts;
     if (P.length < 2) { warn(`${tag}: konturen har inga element.`); return pts; }
+    return contourCut(P, b, H, warn, tag, {});
+  }
+
+  // Grov- och finsvarvning efter en polylinje P (z, r). Används av Kontur svarvn och Svarvning 3.
+  function contourCut(P, b, H, warn, tag, o) {
+    const pts = [];
     const ext = b.sida !== 'inv';
     const dir = ext ? 1 : -1;
     const SC = H.SC;
@@ -498,7 +546,7 @@
     const ux = b.bearb === 'fin' ? 0 : (+b.UX || 0), uz = b.bearb === 'fin' ? 0 : (+b.UZ || 0);
     const zFront = Math.max(...P.map((p) => p.z)) + SC;
     // ficka? (utvändigt: radien får inte minska inåt)
-    for (let i = 1; i < P.length; i++) {
+    for (let i = 1; i < P.length && !o.ingenFicka; i++) {
       if (P[i].z < P[i - 1].z - 1e-6 && dir * (P[i].r - P[i - 1].r) < -1e-6) { warn(`${tag}: konturen har en ficka (underskärning). Grovningen lämnar material där, finsvarvningen tar resten.`); break; }
     }
     const f = (p, rr) => (ext ? p.r + ux - rr : rr - (p.r - ux));
@@ -514,7 +562,7 @@
       const D = +b.D;
       if (!(D > 0)) { warn(`${tag}: D (skärdjup) saknas.`); return pts; }
       const rStock = (+b.X0) / 2;
-      const rLim = ext ? Math.min(...P.map((p) => p.r)) + ux : Math.max(...P.map((p) => p.r)) - ux;
+      const rLim = o.rLim != null ? o.rLim + (ext ? ux : -ux) : (ext ? Math.min(...P.map((p) => p.r)) + ux : Math.max(...P.map((p) => p.r)) - ux);
       const total = ext ? rStock - rLim : rLim - rStock;
       if (total > 1e-6) {
         const n = Math.ceil(total / D - 1e-9), step = total / n;
@@ -534,9 +582,73 @@
     }
     if (fin) {
       pts.push({ x: 2 * P[0].r, z: P[0].z + SC, rapid: true });
+      if (o.startFas) pts.push({ x: 2 * P[0].r, z: P[0].z, rapid: false });
       P.forEach((p) => pts.push({ x: 2 * p.r, z: p.z, rapid: false }));
       const last = P[P.length - 1];
       pts.push({ x: Math.max(0, 2 * last.r + dir * 2 * SC), z: last.z, rapid: false });
+    }
+    return pts;
+  }
+
+
+  // Svarvning 3: ansats med konvinkel α1, ansatsvinkel α2 och fas/radie i tre hörn.
+  function sv3Kontur(b) {
+    const ext = b.sida !== 'inv', dir = ext ? 1 : -1;
+    const tan = (g) => Math.tan(((+g || 0) * Math.PI) / 180);
+    const r0 = b.X0 / 2, r1 = b.X1 / 2, L = b.Z0 - b.Z1;
+    const r1e = r1 + dir * L * tan(b.A1);
+    const z3 = b.Z1 - Math.abs(r0 - r1e) * tan(b.A2);
+    const c1 = +b.V1 || 0, c3 = +b.V3 || 0;
+    const rs = Math.max(0, r1 - dir * (c1 + 0.5));
+    return {
+      namn: 'SV3', X0: 2 * rs, Z0: b.Z0, el: [
+        { typ: 'rak', X: b.X1, Z: b.Z0, ov: c1 > 0 ? b.K1 : '', ovv: c1 },
+        { typ: 'rak', X: 2 * r1e, Z: b.Z1, ov: (+b.V2 || 0) > 0 ? b.K2 : '', ovv: +b.V2 || 0 },
+        { typ: 'rak', X: b.X0, Z: z3, ov: c3 > 0 ? b.K3 : '', ovv: c3 },
+        { typ: 'rak', X: b.X0, Z: z3 - (c3 + 1), ov: '', ovv: 0 },
+      ], r1e, z3,
+    };
+  }
+  function pathSv3(b, H, t, warn, tag) {
+    if (b.lage === 'plan') { warn(`${tag}: Svarvning 3 plan finns inte i tränaren än, välj längs.`); return []; }
+    const ext = b.sida !== 'inv';
+    if (!(b.Z1 < b.Z0)) warn(`${tag}: Z1 ska ligga innanför Z0 (mer minus).`);
+    const k = sv3Kontur(b);
+    if (ext ? !(2 * k.r1e < b.X0) : !(2 * k.r1e > b.X0)) { warn(`${tag}: med α1=${b.A1}° når ytan förbi X0 innan Z1. Minska α1.`); return []; }
+    const cp = contourPoints(k);
+    cp.warns.forEach((w) => warn(`${tag}: ${w.replace(/Element (\d)/, 'Hörn $1')}`));
+    return contourCut(cp.pts, b, H, warn, tag, { rLim: Math.min(b.X1, 2 * k.r1e) / 2 * (ext ? 1 : 0) + (ext ? 0 : Math.max(b.X1, 2 * k.r1e) / 2), ingenFicka: true, startFas: true });
+  }
+
+  // Fristick: frigång i hörnet mellan en cylinder (X0) och en ansats (Z0). Skärs i flera varv.
+  function pathFristick(b, H, t, warn, tag) {
+    const pts = [];
+    const rs = b.X0 / 2, T1 = +b.DJ, B = +b.B, R = Math.max(0, +b.R || 0);
+    const T2 = b.typ === 'F' ? Math.max(0, +b.DJ2 || 0) : 0;
+    const ang = Math.max(5, Math.min(85, +b.A || 15));
+    if (!(T1 > 0) || !(B > 0)) { warn(`${tag}: B och t1 måste vara större än 0.`); return pts; }
+    const run = T1 / Math.tan((ang * Math.PI) / 180);
+    if (run + Math.min(R, T1) > B + 1e-6) warn(`${tag}: utloppet (${run.toFixed(2)} mm vid ${ang}°) och radien får inte plats i bredden B=${B}.`);
+    if (t.typ !== 'ytter') warn(`${tag}: ${t.name} är inget utvändigt svarvstål.`);
+    const n = Math.max(1, Math.ceil(T1 / 0.25));
+    const zA = b.Z0 + B;
+    const xo = b.X0 + 2 * H.SC;
+    const tag2 = { nocol: true, colMax: rs };
+    for (let k = 1; k <= n; k++) {
+      const q = k / n, d = T1 * q, zf = b.Z0 - T2 * q, Rd = Math.min(R, d);
+      pts.push({ x: xo, z: zA + 0.5, rapid: true });
+      pts.push(Object.assign({ x: b.X0, z: zA + 0.5, rapid: false }, tag2));
+      pts.push(Object.assign({ x: b.X0, z: zA, rapid: false }, tag2));
+      const zb = Math.max(zf + Rd, zA - d / Math.tan((ang * Math.PI) / 180));
+      pts.push(Object.assign({ x: 2 * (rs - d), z: zb, rapid: false }, tag2));
+      pts.push(Object.assign({ x: 2 * (rs - d), z: zf + Rd, rapid: false }, tag2));
+      if (Rd > 0) {
+        const arc = arcByCenter({ z: zf + Rd, r: rs - d }, { z: zf, r: rs - d + Rd }, { z: zf + Rd, r: rs - d + Rd }, 'G2');
+        arc.pts.forEach((p) => pts.push(Object.assign({ x: 2 * p.r, z: p.z, rapid: false }, tag2)));
+      }
+      pts.push(Object.assign({ x: b.X0, z: zf, rapid: false }, tag2));
+      if (T2 > 0) pts.push(Object.assign({ x: b.X0, z: b.Z0 + 0.3, rapid: false }, tag2));
+      pts.push({ x: xo, z: T2 > 0 ? b.Z0 + 0.3 : zf, rapid: false, exit: true });
     }
     return pts;
   }
@@ -632,6 +744,7 @@
         if (p.fOverride) extra.F = p.fOverride;
         if (p.partoff != null) extra.partoff = p.partoff;
         if (p.exit) { extra.exit = true; extra.F = 0.5; }
+        if (p.nocol) { extra.nocol = true; extra.colMax = p.colMax; }
         push(p.x, p.z, p.rapid, extra);
       });
       if (pos.z < zSafe) push(pos.x, zSafe, true);

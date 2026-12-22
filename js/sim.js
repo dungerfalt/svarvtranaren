@@ -40,7 +40,7 @@
       this.zMax = H.ZA + 6;
       this.rMax = H.XA / 2 + 6;
       const zr = this.zMax - this.zMin;
-      this.k = Math.max(2, Math.min(14, 2600 / zr, 1400 / this.rMax));
+      this.k = Math.max(2, Math.min(25, 4000 / zr, 2000 / this.rMax));
       const W = Math.ceil(zr * this.k), Hh = Math.ceil(this.rMax * this.k);
       this.bm = document.createElement('canvas');
       this.bm.width = W; this.bm.height = Hh;
@@ -104,7 +104,8 @@
         if (!this.running) return;
         const dt = Math.min(0.1, (now - this._last) / 1000);
         this._last = now;
-        this.step(dt * this.speed);
+        if (this.speed >= 100000) { const t0 = performance.now(); while (!this.done && !this.alarm && performance.now() - t0 < 30) this.step(2); if (this.done || this.alarm) this.stop(); }
+        else this.step(dt * this.speed);
         this.draw();
         this.emit();
         if (this.running) this._raf = requestAnimationFrame(loop);
@@ -154,13 +155,14 @@
       this.segT += dt;
       const f1 = mv.dur ? Math.min(1, this.segT / mv.dur) : 1;
       this.time += dt;
-      const steps = Math.max(1, Math.ceil(((f1 - f0) * L) / 0.1));
+      const steps = Math.max(1, Math.ceil(((f1 - f0) * L) / (mv.rapid ? 0.4 : 0.12)));
       const t = this.toolMap[mv.tool];
       for (let s = 1; s <= steps; s++) {
         const f = f0 + ((f1 - f0) * s) / steps;
         const x = mv.x0 + (mv.x - mv.x0) * f;
         const z = mv.z0 + (mv.z - mv.z0) * f;
-        const zPrev = mv.z0 + (mv.z - mv.z0) * (f0 + ((f1 - f0) * (s - 1)) / steps);
+        const fp = f0 + ((f1 - f0) * (s - 1)) / steps;
+        const zPrev = mv.z0 + (mv.z - mv.z0) * fp, rPrev = (mv.x0 + (mv.x - mv.x0) * fp) / 2;
         this.pos = { x, z };
         if (!t || mv.exit) continue;
         if (this.hitChuck(x / 2, z, t)) {
@@ -173,7 +175,7 @@
             return;
           }
         } else {
-          this.cut(x / 2, z, zPrev, t, mv);
+          this.cut(x / 2, z, zPrev, t, mv, rPrev);
         }
       }
     }
@@ -240,7 +242,10 @@
       return r > jawIn - 0.01 && r < jawOut && z > H.ZB - 25;
     }
 
-    cut(r, z, zPrev, t, mv) {
+    cut(r, z, zPrev, t, mv, rPrev) {
+      if (rPrev == null) rPrev = r;
+      // "oändligt" = bildens kant (ritmotorn klipper fel vid jättestora koordinater)
+      const BIG = Math.max(this.zMax, this.rMax) + 2;
       const c = this.bc, k = this.k;
       c.save();
       c.globalCompositeOperation = 'destination-out';
@@ -250,18 +255,22 @@
         const z1 = Math.min(za, zb), z2 = Math.max(za, zb), r1 = Math.min(ra, rb), r2 = Math.max(ra, rb);
         c.rect(this.bx(z1), this.by(r2), (z2 - z1) * k, (r2 - r1) * k);
       };
+      // varje polygon fylls för sig: överlappande delbanor med olika varvriktning tar annars ut varandra
+      const poly = (pts) => { c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(this.bx(q[0]), this.by(q[1])) : c.moveTo(this.bx(q[0]), this.by(q[1])))); c.closePath(); c.fill(); c.beginPath(); };
       const circ = (zc, rc, rad) => { c.moveTo(this.bx(zc) + rad * k, this.by(rc)); c.arc(this.bx(zc), this.by(rc), rad * k, 0, Math.PI * 2); };
       switch (t.typ) {
+        // Svarvstål: skär EXAKT efter den programmerade banan (som maskinens
+        // nosradiekompensering). Ett smalt band ovanför och framför punkten.
         case 'ytter': {
-          const rn = Math.max(t.r || 0.4, 0.05);
-          const zc = z + rn, rc = r + rn;
-          circ(zc, rc, rn); rect(zc - rn, rc, zc + rn, BIG); rect(zc, rc - rn, BIG, rc + rn);
+          // exakt efter banan: allt ovanför sträckan (och framför den, utom vid fristick)
+          const top = mv.colMax != null ? mv.colMax : BIG;
+          poly([[zPrev, rPrev], [z, r], [z, Math.max(r, top)], [zPrev, Math.max(rPrev, top)]]);
+          if (!mv.nocol) poly([[zPrev, rPrev], [z, r], [BIG, r], [BIG, rPrev]]);
           break;
         }
         case 'inv': {
-          const rn = Math.max(t.r || 0.4, 0.05);
-          const zc = z + rn, rc = r - rn;
-          circ(zc, rc, rn); rect(zc - rn, 0, zc + rn, rc); rect(zc, rc - rn, BIG, rc + rn);
+          poly([[zPrev, rPrev], [z, r], [z, 0], [zPrev, 0]]);
+          if (!mv.nocol) poly([[zPrev, rPrev], [z, r], [BIG, r], [BIG, rPrev]]);
           break;
         }
         case 'stick': {
@@ -487,6 +496,25 @@
       c.beginPath(); c.arc(cx, cy - (this.pos.x / 2) * sc, 4, 0, Math.PI * 2); c.fill();
     }
 
+    // mätning av resultatet (för prov och mätverktyg): ytterdiameter och håldiameter vid z
+    matYtter(z) { // ytterdiameter vid z, med delpixelnoggrannhet
+      const px = Math.floor(this.bx(z)); if (px < 0 || px >= this.bm.width) return null;
+      const col = this.bc.getImageData(px, 0, 1, this.bm.height).data;
+      for (let j = 0; j < this.bm.height; j++) { const a = col[j * 4 + 3]; if (a > 60) return 2 * (this.rMax - (j + 1 - a / 255) / this.k); }
+      return 0;
+    }
+    matHal(z) { // håldiameter vid z
+      const px = Math.floor(this.bx(z)); if (px < 0 || px >= this.bm.width) return null;
+      const col = this.bc.getImageData(px, 0, 1, this.bm.height).data;
+      for (let j = this.bm.height - 1; j >= 0; j--) { const a = col[j * 4 + 3]; if (a > 60) return Math.max(0, 2 * (this.rMax - (j + a / 255) / this.k)); }
+      return null;
+    }
+    matPlan(r) { // z för materialets framkant vid radie r
+      const py = Math.floor(this.by(r)); if (py < 0 || py >= this.bm.height) return null;
+      const row = this.bc.getImageData(0, py, this.bm.width, 1).data;
+      for (let i = this.bm.width - 1; i >= 0; i--) { const a = row[i * 4 + 3]; if (a > 60) return this.zMin + (i + a / 255) / this.k; }
+      return null;
+    }
     status() {
       const mv = this.moves[Math.min(this.i, this.moves.length - 1)];
       return {
