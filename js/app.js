@@ -35,6 +35,7 @@
       return false;
     }
   }
+  const OPTS = () => ({ rpar: DB.rpar || {}, programs: DB.programs });
   const prog = () => DB.programs[DB.current] || DB.programs[Object.keys(DB.programs)[0]];
 
   // ------------------------------------------------------------ läge
@@ -66,12 +67,12 @@
     'Rak': 'Nytt steg Rak: rak rörelse till en punkt X/Z, med matning eller snabbgång.',
     'Cirkel\nmittp.': 'Nytt steg Cirkel mittp.: cirkelbåge till X/Z där mittpunkten anges med I och K.',
     'Cirkel\nradie': 'Nytt steg Cirkel radie: cirkelbåge till X/Z med radien R.',
-    'Polär': 'Polära koordinater (vinkel och längd). Finns inte i tränaren än.',
-    'Kör till/\nKör från': 'Mjuk framkörning till och från en kontur. Finns inte i tränaren än.',
+    'Polär': 'Nytt steg Rak polär: rak rörelse till en punkt som anges med avstånd L och vinkel α från en pol (mittpunkt).',
+    'Kör till/\nKör från': 'Nytt steg Kör från: kör verktyget i snabbgång till återdragsplanet eller till verktygsväxlingspunkten.',
     'Borra\ncentrum': 'Nytt steg Borra centrum: borrar i mitten av detaljen till ett djup, med eller utan spånbrytning.',
     'Gänga\ncentrum': 'Nytt steg Gänga centrum: gängtappning i mitten med fast varvtal.',
-    'Borra\nBrotsch': 'Borra eller brotscha med särskilda inställningar. Finns inte i tränaren än.',
-    'Positio-\nner': 'Borra på flera positioner (kräver C-axel). Finns inte i tränaren än.',
+    'Borra\nBrotsch': 'Nytt steg Borra/Brotscha i centrum med uppehållstid i botten. Brotscha backar ut med matning.',
+    'Positio-\nner': 'Borrning utanför centrum med C-axel och drivna verktyg. Kan inte simuleras i tränaren (detaljen ritas som rund).',
     'Svarvning\n1': 'Nytt steg Svarvning 1: en enkel ansats (rektangel) längs eller plan, utan faser.',
     'Svarvning\n2': 'Nytt steg Svarvning 2: ansats med fas/radie i hörnen (FS1, R2, FS3).',
     'Svarvning\n3': 'Nytt steg Svarvning 3: ansats med konvinkel α1, lutande ansats α2 och fas eller radie i tre hörn.',
@@ -81,12 +82,12 @@
     'Avstick': 'Nytt steg Avstick: sticker av detaljen från ämnet.',
     'Ny\nkontur': 'Öppnar kontureditorn: ge konturen ett namn, en startpunkt och bygg profilen med raka linjer och cirklar.',
     'Svarvning': 'Nytt steg Svarvning efter kontur: grovar och/eller finsvarvar en kontur som ligger före i programmet.',
-    'Kontur-\ninstick': 'Sticker efter en kontur. Finns inte i tränaren än.',
-    'Instick-\nsvarvning': 'Instickssvarvning efter kontur. Finns inte i tränaren än.',
+    'Kontur-\ninstick': 'Nytt steg Kontur-instick: stickstålet sticker bredvid varandra ner till konturen och finsticker längs den.',
+    'Instick-\nsvarvning': 'Nytt steg Instick-svarvning: sticker ner och svarvar i sidled med stickstålet efter konturen.',
     'Program-\nhuvud': 'Öppnar programhuvudet: ämnets mått, nollpunkt, återdrag, verktygsväxlingspunkt och maxvarvtal.',
-    'Inställ-\nningar': 'Inställningar mitt i programmet. Finns inte i tränaren än.',
-    'Upprepa': 'Upprepa steg i programmet. Finns inte i tränaren än.',
-    'Under-\nprogram': 'Anropa ett underprogram. Finns inte i tränaren än.',
+    'Inställ-\nningar': 'Nytt steg Inställningar: ändrar säkerhetsavstånd, återdrag och varvtalsgräns från och med här.',
+    'Upprepa': 'Nytt steg Upprepa: kör en grupp steg (från N till N) en eller flera gånger till.',
+    'Under-\nprogram': 'Nytt steg Underprogram: kör stegen i ett annat program här.',
     'Ändra': 'Öppnar det markerade steget så att du kan ändra värdena.',
     'Kopiera': 'Kopierar det markerade steget. Klistra in lägger kopian efter den rad som är markerad då.',
     'Klistra\nin': 'Klistrar in det kopierade steget efter den markerade raden.',
@@ -116,26 +117,26 @@
     'Tillbaka': 'Tillbaka till förra menyn.',
     'T,S,M': 'Byt verktyg (T), ställ varvtal (S) och starta/stoppa spindeln (M3/M4/M5).',
     '0-pkt\noperat': 'Sätt nollpunkten i Z: kör fram skäret mot planytan och tryck Sätt 0-pkt.ff.',
-    'Mät\nverkt.': 'Mät in ett verktyg mot detaljen. Finns inte i tränaren än.',
-    'Posi-\ntion': 'Kör till en position. Finns inte i tränaren än.',
-    'Skrubb': 'Skrubbning (enkel planing/längssvarvning manuellt). Finns inte i tränaren än.',
+    'Mät\nverkt.': 'Mät in verktygets längd: nudda en känd diameter (X) eller planyta (Z) och tryck Sätt längd.',
+    'Posi-\ntion': 'Skriv in en position X/Z och kör dit med Cykel start.',
+    'Skrubb': 'Plana bort material från planytan direkt i manuellt läge (anges i mm).',
     'Nollpkt.\nförflyttn.': 'Visar tabellen med nollpunktsförflyttningar G54–G57.',
     'Sätt\n0-pkt.ff': 'Sätter nollpunkten: där skäret står nu blir Z0. Gör det när skäret nuddar planytan.',
     'Cykel\nstart': 'Utför T,S,M: byter verktyg och startar/stoppar spindeln.',
     'Verkt.\nlista': 'Visar verktygslistan med längder, radier och vinklar.',
-    'Verkt.\nförsl.': 'Verktygsförslitning (slitagekorrigering). Finns inte i tränaren än.',
-    'Mag-\nsin': 'Revolverns platser. Finns inte i tränaren än.',
+    'Verkt.\nförsl.': 'Förslitningstabellen ΔX/ΔZ per verktyg. Värdena flyttar verktyget i simuleringen precis som på maskinen.',
+    'Mag-\nsin': 'Revolverns platser: vilket verktyg som sitter på vilken plats.',
     '0-pkt\nförfl.': 'Visar och ändrar nollpunktsförflyttningarna G54–G57.',
-    'R-para\nmeter': 'R-parametrar (variabler). Finns inte i tränaren än.',
+    'R-para\nmeter': 'R-parametrar R0–R49. Skriv t.ex. R5 i ett fält i ett steg så används värdet härifrån.',
     'Nytt\nverktyg': 'Lägger till ett nytt verktyg. Välj typ i nästa meny.',
-    'Mät\nverktyg': 'Mät in verktygets längd. Finns inte i tränaren än.',
-    'Skärstål': 'Flera skär på samma verktyg. Finns inte i tränaren än.',
+    'Mät\nverktyg': 'Går till Maskin → Mät verktyg för att mäta in verktygets längd.',
+    'Skärstål': 'Visar verktygets skär (D-nummer). I tränaren har varje verktyg ett skär, D1.',
     'Sortera': 'Sorterar verktygslistan i bokstavsordning.',
     'Svarvstål\nutv.': 'Nytt utvändigt svarvstål.', 'Slätstål\ninv.': 'Nytt invändigt svarvstål (borrstång).',
     'Stickstål': 'Nytt stickstål.', 'Borr': 'Ny borr.', 'Gängstål': 'Nytt gängstål.', 'Gängtapp': 'Ny gängtapp.',
     'Nytt': 'Skapa ett nytt program. Välj programtyp i nästa meny.',
     'ShopTurn\nprogram': 'Nytt ShopTurn-program (arbetssteg som på maskinen). Du får ange namnet.',
-    'G-kod\nprogram': 'Program i G-kod (DIN/ISO). Finns inte i tränaren än.',
+    'G-kod\nprogram': 'Nytt program i G-kod (G0, G1, G2, G3 ...). Du skriver koden själv och simulerar den.',
     'Öppna': 'Öppnar det markerade programmet.',
     'Byt\nnamn': 'Byter namn på det markerade programmet.',
     'Spara\nfil': 'Sparar alla program och verktyg till en fil, för att flytta dem till en annan dator eller telefon.',
@@ -152,6 +153,10 @@
     'Program-\nhanterare': 'Byter till programhanteraren (alla program).',
     'Hjälp': 'Visar hjälpen för tränaren.',
     'Ritning': 'Visar ritningen bredvid skärmen.',
+    'Sätt\nlängd': 'Räknar ut och sparar verktygets längd från där skäret står och det mått du skrivit in.',
+    'Ämne': 'Öppnar programhuvudet (ämnets mått, nollpunkt, återdrag).',
+    'Flytta\nupp ': 'Flyttar verktyget en plats upp i revolvern.',
+    'Exempel-\nkod': 'Ersätter G-koden med exempelkoden.',
     'Tryck\ndirekt': 'Av/på: knapparna utförs direkt vid första trycket (som på maskinen) i stället för att först markeras och förklaras.',
   };
   const HK_HELP = {
@@ -333,6 +338,12 @@
       case 'verktyg': return s('<path d="M3 17l8-8 3 3-8 8z"/><path d="M12 8l5-5 2 2-5 5"/>');
       case 'rak': return s('<path d="M3 16L19 4"/>');
       case 'cirm': case 'cirr': return s('<path d="M3 17A14 14 0 0 1 19 3"/>');
+      case 'polar': return s('<circle cx="4" cy="16" r="1.8" fill="#1d3d6b"/><path d="M4 16L18 4M10 16a6 6 0 0 0-2-4"/>');
+      case 'korfran': return s('<path d="M4 16V5M4 5l-3 4M4 5l3 4M10 10h9M19 10l-4-3M19 10l-4 3"/>');
+      case 'kinst': return s('<path d="M2 5h4v8h3V5h3v6h3V5h5"/>');
+      case 'inst': return s('<circle cx="11" cy="10" r="4"/><path d="M11 2v3M11 15v3M3 10h3M16 10h3"/>');
+      case 'upprepa': return s('<path d="M5 6h10a4 4 0 0 1 0 8H6"/><path d="M8 11l-3 3 3 3"/>');
+      case 'uprog': return s('<rect x="3" y="3" width="16" height="14"/><path d="M7 7h8M7 11h8M7 15h5"/>');
       case 'kontur': return s('<path d="M2 17V9h6l3-4h9" stroke="#111"/><circle cx="2" cy="17" r="1.6" fill="#c33" stroke="none"/>');
       case 'ksvarv': return s('<path d="M2 17V9h6l3-4h9" stroke="#1d3d6b"/><path d="M2 5h8M2 2h18" stroke="#c33" stroke-dasharray="2 2"/>');
       default: return s('');
@@ -366,6 +377,13 @@
     const insertAt = Math.min(S.sel, p.blocks.length); // S.sel 0 = huvudet -> efter huvudet
     const konturer = p.blocks.filter((x) => x.cyc === 'kontur').map((x) => x.namn);
     if (cyc === 'kontur') { let n = 1; while (konturer.includes('KONTUR_' + n)) n++; b.namn = 'KONTUR_' + n; b.X0 = 0; b.Z0 = 0; b.X0 = 0; b.Z0 = 0; }
+    if (cyc === 'kinst' || cyc === 'kinsv') {
+      const ovan = p.blocks.slice(0, insertAt).filter((x) => x.cyc === 'kontur');
+      b.KN = ovan.length ? ovan[ovan.length - 1].namn : (konturer[0] || ''); b.X0 = p.header.XA;
+    }
+    if (cyc === 'inst') Object.assign(b, { SC: p.header.SC, XRA: p.header.XRA, ZRA: p.header.ZRA, S1: p.header.S1 });
+    if (cyc === 'upprepa') { b.TILL = 5 * (insertAt + 1); b.FRAN = Math.min(b.TILL, 10); }
+    if (cyc === 'uprog') b.P = Object.keys(DB.programs).find((n) => n !== DB.current && DB.programs[n].typ !== 'gkod') || '';
     if (cyc === 'ksvarv') {
       const ovan = p.blocks.slice(0, insertAt).filter((x) => x.cyc === 'kontur');
       b.KN = ovan.length ? ovan[ovan.length - 1].namn : (konturer[0] || '');
@@ -384,20 +402,20 @@
       case 'rak': return [
         { t: 'Verktyg', a: () => newCycle('verktyg') }, { t: 'Rak', a: () => newCycle('rak') },
         { t: 'Cirkel\nmittp.', a: () => newCycle('cirm') }, { t: 'Cirkel\nradie', a: () => newCycle('cirr') },
-        { t: 'Polär', a: notYet('Polära koordinater') }, { t: 'Kör till/\nKör från', a: notYet('Kör till/Kör från') }];
+        { t: 'Polär', a: () => newCycle('polar') }, { t: 'Kör till/\nKör från', a: () => newCycle('korfran') }];
       case 'borra': return [
         { t: 'Borra\ncentrum', a: () => newCycle('borr') }, { t: 'Gänga\ncentrum', a: () => newCycle('gcent') },
-        { t: 'Borra\nBrotsch', a: notYet('Borra Brotsch') }, { t: 'Positio-\nner', a: notYet('Positioner (C-axel)') }];
+        { t: 'Borra\nBrotsch', a: () => newCycle('brotsch') }, { t: 'Positio-\nner', a: () => setMsg('Positioner borrar hål utanför centrum med C-axel och drivna verktyg. Tränarens simulering bygger på att detaljen är rund (svarvad), så den här kan inte visas rätt och finns därför inte.') }];
       case 'svarva': return [
         { t: 'Svarvning\n1', a: () => newCycle('sv1') }, { t: 'Svarvning\n2', a: () => newCycle('sv2') },
         { t: 'Svarvning\n3', a: () => newCycle('sv3') }, { t: 'Spår', a: () => newCycle('spar') },
         { t: 'Fri-\nstick', a: () => newCycle('frist') }, { t: 'Gänga', a: () => newCycle('gang') },
         { t: 'Avstick', a: () => newCycle('avst') }];
-      case 'kontur': return [{ t: 'Ny\nkontur', a: () => newCycle('kontur') }, { t: 'Svarvning', a: () => newCycle('ksvarv') }, { t: 'Kontur-\ninstick', a: notYet('Konturinstick') }, { t: 'Instick-\nsvarvning', a: notYet('Instickssvarvning') }];
+      case 'kontur': return [{ t: 'Ny\nkontur', a: () => newCycle('kontur') }, { t: 'Svarvning', a: () => newCycle('ksvarv') }, { t: 'Kontur-\ninstick', a: () => newCycle('kinst') }, { t: 'Instick-\nsvarvning', a: () => newCycle('kinsv') }];
       case 'diverse': return [
         { t: 'Program-\nhuvud', a: () => { S.sel = 0; openForm(); } },
-        { t: 'Inställ-\nningar', a: notYet('Inställningar') }, { t: 'Upprepa', a: notYet('Upprepa') },
-        { t: 'Under-\nprogram', a: notYet('Underprogram') }];
+        { t: 'Inställ-\nningar', a: () => newCycle('inst') }, { t: 'Upprepa', a: () => newCycle('upprepa') },
+        { t: 'Under-\nprogram', a: () => newCycle('uprog') }];
       case 'bearbeta': return [
         { t: 'Ändra', a: () => openForm() },
         { t: 'Kopiera', a: () => { const b = selBlock(); if (b) { S.clip = clone(b); setMsg('Steget kopierat.'); } } },
@@ -417,9 +435,43 @@
     [p.blocks[i], p.blocks[j]] = [p.blocks[j], p.blocks[i]]; S.sel += d; save(); render();
   }
 
+  const GKOD_MALL = [
+    '; G-kod, Siemens-stil. Allt efter ; är kommentar.',
+    'T="FINSKAR_UTV" D1        ; byt verktyg',
+    'G96 S180 LIMS=3000 M3     ; konstant skärhastighet 180 m/min, max 3000 varv',
+    'G0 X62 Z2                 ; snabbgång fram',
+    'G1 Z0 F0.1                ; matning till planytan',
+    'X-1.6                     ; plana mot centrum',
+    'G0 X40 Z1',
+    'G1 Z-15 F0.15             ; svarva Ø40',
+    'G2 X50 Z-20 CR=5          ; radie 5 medurs',
+    'G1 X62',
+    'G0 Z5',
+    'M30                       ; programslut',
+  ].join('\n');
+  function renderGedit() {
+    const p = prog();
+    const r = C.buildPath(p, DB.tools, OPTS());
+    const lines = (p.text || '').split('\n');
+    const varn = r.warnings.map((w) => `<div>⚠ ${esc(w.msg)}</div>`).join('');
+    $('#sMain').innerHTML = `<div class="gedit"><div class="gnr" id="gNr"></div><textarea id="gTxt" spellcheck="false" autocapitalize="characters" autocomplete="off"></textarea></div>
+      <div class="gvarn" id="gVarn">${varn || '<div class="gok">Inga fel hittade. Tryck Simulation för att köra koden.</div>'}</div>`;
+    const ta = $('#gTxt'); ta.value = p.text || '';
+    const nr = () => { const n = ta.value.split('\n').length; $('#gNr').innerHTML = Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join(''); $('#gNr').scrollTop = ta.scrollTop; };
+    nr();
+    let tm = null;
+    ta.addEventListener('input', () => {
+      p.text = ta.value; nr();
+      clearTimeout(tm); tm = setTimeout(() => { save(); const w = C.buildPath(p, DB.tools, OPTS()).warnings; $('#gVarn').innerHTML = w.map((x) => `<div>⚠ ${esc(x.msg)}</div>`).join('') || '<div class="gok">Inga fel hittade. Tryck Simulation för att köra koden.</div>'; }, 400);
+    });
+    ta.addEventListener('scroll', () => { $('#gNr').scrollTop = ta.scrollTop; });
+    $('#sSubL').textContent = DB.current + '  (G-kod)';
+    $('#sInfo').textContent = S.msg || 'G0 snabbgång · G1 matning · G2/G3 cirkel (CR= eller I/K) · T="NAMN" · G96 S = m/min · F = mm/v · M30 slut'; S.msg = '';
+    void lines;
+  }
   function renderList() {
     const p = prog();
-    const warn = C.buildPath(p, DB.tools).warnings;
+    const warn = C.buildPath(p, DB.tools, OPTS()).warnings;
     const wb = new Set(warn.map((w) => w.block));
     const rows = [];
     rows.push(`<tr data-i="0" class="${S.sel === 0 ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="n">N5</td><td class="nm">${esc(DB.current)}</td><td class="sym"></td><td class="tx">0-pkt.ff ${gNum(p.header.G)} ${esc(p.header.G)}</td></tr>`);
@@ -436,7 +488,7 @@
     listInfo(warn);
   }
   function listInfo(warn) {
-    warn = warn || C.buildPath(prog(), DB.tools).warnings;
+    warn = warn || C.buildPath(prog(), DB.tools, OPTS()).warnings;
     const w = warn.find((x) => x.block === S.sel - 1);
     if (w) { $('#sInfo').textContent = '⚠ ' + w.msg; return; }
     if (S.msg) { $('#sInfo').textContent = S.msg; return; }
@@ -470,7 +522,7 @@
     const def = F.isHeader ? C.CYCLES.header : C.CYCLES[F.block.cyc];
     for (const fd of def.fields) {
       if (fd.show && !fd.show(F.block)) continue;
-      if ((fd.type === 'num' || fd.type === 'vs') && (F.block[fd.k] == null || isNaN(F.block[fd.k]))) {
+      if ((fd.type === 'num' || fd.type === 'vs') && (F.block[fd.k] == null || (isNaN(F.block[fd.k]) && !/^R\d+$/.test(String(F.block[fd.k]))))) {
         S.fieldK = fd.k; setMsg(`Fältet ${fd.label || fd.k} saknar ett giltigt värde.`); return render();
       }
     }
@@ -479,7 +531,7 @@
     else { p.blocks[F.index] = F.block; }
     save();
     S.form = null; S.view = 'list';
-    const w = C.buildPath(p, DB.tools).warnings.find((x) => x.block === S.sel - 1);
+    const w = C.buildPath(p, DB.tools, OPTS()).warnings.find((x) => x.block === S.sel - 1);
     setMsg(w ? '⚠ ' + w.msg : 'Steget sparat.');
     render();
   }
@@ -502,6 +554,7 @@
       if (fd.type === 'num') ctl = `<input inputmode="decimal" data-k="${fd.k}" value="${esc(fmtField(fd, v))}">`;
       else if (fd.type === 'tool') { ctl = `<span class="tool" data-k="T">${esc(v || '— välj —')}</span>`; unit = 'D1'; }
       else if (fd.type === 'toggle') { const o = fd.opts.find((x) => x[0] === v) || fd.opts[0]; ctl = `<span class="tog" data-k="${fd.k}">${esc(o[1])}</span>`; }
+      else if (fd.type === 'pref') ctl = `<span class="tog" data-k="${fd.k}">${esc(v || '— välj program —')}</span>`;
       else if (fd.type === 'kref') ctl = `<span class="tog" data-k="${fd.k}">${esc(v || '— ingen kontur —')}</span>`;
       else if (fd.type === 'vs') { ctl = `<input inputmode="decimal" data-k="V" value="${esc(v == null ? '' : String(v))}">`; unit = `<span class="click" data-vs="1">${b.vs === 'S' ? 'varv/min' : 'm/min'}</span>`; }
       else if (fd.type === 'image') ctl = `${v ? `<img src="${v}" alt="">` : ''}<button data-img="1">${v ? 'Byt' : 'Välj bild'}</button>${v ? '<button data-imgdel="1">Ta bort</button>' : ''}`;
@@ -516,7 +569,11 @@
     main.querySelectorAll('.frow').forEach((r) => r.addEventListener('click', (e) => {
       const k = r.dataset.row; S.fieldK = k; markField();
       const fd = fields.find((x) => x.k === k);
-      if (e.target.closest('.tog') && fd.type === 'kref') {
+      if (e.target.closest('.tog') && fd.type === 'pref') {
+        const L = Object.keys(DB.programs).filter((n) => n !== DB.current && DB.programs[n].typ !== 'gkod');
+        if (!L.length) { setMsg('Det finns inget annat ShopTurn-program att anropa.'); markField(); return; }
+        b[k] = L[(L.indexOf(b[k]) + 1) % L.length]; renderForm();
+      } else if (e.target.closest('.tog') && fd.type === 'kref') {
         const L = p.blocks.filter((x) => x.cyc === 'kontur').map((x) => x.namn);
         if (!L.length) { setMsg('Det finns ingen kontur i programmet. Gör Kontur svarvn → Ny kontur först.'); markField(); return; }
         b[k] = L[(L.indexOf(b[k]) + 1) % L.length]; renderForm();
@@ -529,7 +586,7 @@
     }));
     main.querySelectorAll('input[data-k]').forEach((inp) => {
       inp.addEventListener('focus', () => { S.fieldK = inp.dataset.k; markField(); inp.select(); });
-      inp.addEventListener('input', () => { b[inp.dataset.k] = parseNum(inp.value); drawFormGfx(); });
+      inp.addEventListener('input', () => { const tv = inp.value.trim(); b[inp.dataset.k] = /^R\d+$/i.test(tv) ? tv.toUpperCase() : parseNum(tv); drawFormGfx(); });
       inp.addEventListener('blur', () => { const fd = fields.find((x) => x.k === inp.dataset.k); if (fd && fd.type === 'num') inp.value = fmtField(fd, b[inp.dataset.k]); });
       inp.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -543,6 +600,7 @@
     requestAnimationFrame(drawFormGfx);
   }
   function fmtField(fd, v) {
+    if (typeof v === 'string' && /^R\d+$/.test(v)) return v;
     if (v == null || v === '' || isNaN(v)) return '';
     if (fd.unit === 'varv/min' || fd.unit === 'st') return String(v);
     return Number(v).toFixed(3);
@@ -581,7 +639,7 @@
     if (!F.isHeader && (C.CYCLES[F.block.cyc].path || ['rak', 'cirm', 'cirr'].includes(F.block.cyc))) {
       try {
         const prev = p.blocks.slice(0, F.index);
-        const full = C.buildPath({ header: H, blocks: prev.concat([F.block]) }, DB.tools);
+        const full = C.buildPath({ header: H, blocks: prev.concat([F.block]) }, DB.tools, OPTS());
         const me = prev.length;
         path = { moves: full.moves.filter((m) => m.block === me), warnings: full.warnings.filter((w) => w.block === me) };
       } catch (e) { path = null; }
@@ -823,7 +881,7 @@
     const cv = $('#simCv');
     cv.width = cv.offsetWidth; cv.height = cv.offsetHeight;
     sim = new window.ST_Sim(cv, { onUpdate: simStatus, onDone: () => { simStatus(sim.status()); render(); } });
-    sim.load(p, DB.tools);
+    sim.load(p, DB.tools, OPTS());
     const setSp = (i) => {
       i = Math.max(0, Math.min(SPEEDS.length - 1, i)); DB.simSpeed = i; save();
       sim.speed = SPEEDS[i] === 'MAX' ? 100000 : SPEEDS[i];
@@ -846,7 +904,7 @@
     $('#ssX').textContent = `X ${f3(st.x)}`;
     $('#ssZ').textContent = `Z ${f3(st.z)}`;
     $('#ssP').textContent = DB.current;
-    $('#ssB').textContent = st.done ? 'Programslut' : st.block >= 0 ? `N${5 * (st.block + 2)} ${st.label}` : st.label;
+    $('#ssB').textContent = st.done ? 'Programslut' : st.block >= 0 ? (prog().typ === 'gkod' ? `Rad ${st.block + 1} ${st.label}` : `N${5 * (st.block + 2)} ${st.label}`) : st.label;
     $('#ssTool').textContent = st.tool ? `T=${st.tool}` : '';
     $('#ssT').textContent = fmtTime(st.time);
     const m = $('#ssMsg');
@@ -910,7 +968,7 @@
   function renderMachine() {
     const M = mach(); const t = DB.tools.find((x) => x.name === M.tool) || DB.tools[0];
     const wz = M.z - DB.offsets.G54.Z;
-    const low = S.mview === 'zero' ? zeroPanel() : S.mview === 'tsm' ? tsmPanel() : `<div class="body" style="align-items:center;justify-content:center;color:#456;padding:20px;font:14px Arial">
+    const low = S.mview === 'zero' ? zeroPanel() : S.mview === 'tsm' ? tsmPanel() : S.mview === 'mat' ? matPanel() : S.mview === 'pos' ? posPanel() : S.mview === 'skrubb' ? skrubbPanel() : `<div class="body" style="align-items:center;justify-content:center;color:#456;padding:20px;font:14px Arial">
       Tryck <b>&nbsp;0-pkt operat&nbsp;</b> för att sätta nollpunkten i Z med skrapmetoden, eller <b>&nbsp;T,S,M&nbsp;</b> för att byta verktyg och starta spindeln.</div>`;
     $('#sMain').innerHTML = `<div class="mach">
       <div class="mpos"><div class="mhead"><span>Operat  ø</span><span>Position  [mm]</span></div>
@@ -924,9 +982,14 @@
       <div class="mlow">${low}</div></div>`;
     if (S.mview === 'zero') { drawZeroGfx(); bindZero(); }
     if (S.mview === 'tsm') bindTsm();
-    $('#sInfo').textContent = S.msg || (S.mview === 'zero'
-      ? 'Kör fram verktyget med knapparna under skärmen tills skäret nuddar planytan, skriv Z0 och tryck Sätt 0-pkt.ff.'
-      : 'Manuell drift. Använd knapparna under skärmen för att köra axlarna.');
+    if (S.mview === 'mat' || S.mview === 'pos' || S.mview === 'skrubb') bindMach();
+    $('#sInfo').textContent = S.msg || ({
+      zero: 'Kör fram verktyget med knapparna under skärmen tills skäret nuddar planytan, skriv Z0 och tryck Sätt 0-pkt.ff.',
+      mat: 'Mät verktyg: tryck på Axel för att välja Z (planytan) eller X (en diameter). Nudda, skriv måttet, tryck Sätt längd.',
+      pos: 'Position: skriv X och Z och tryck Cykel start. Snabbgång rakt dit.',
+      skrubb: 'Skrubb: planar bort material från planytan. Spindeln måste gå.',
+      tsm: 'T,S,M: välj verktyg, varvtal och spindelriktning och tryck Cykel start.',
+    }[S.mview] || 'Manuell drift. Använd knapparna under skärmen för att köra axlarna.');
     S.msg = '';
   }
   function contactState() {
@@ -1000,13 +1063,68 @@
       { t: 'T,S,M', on: S.mview === 'tsm', a: () => { S.mview = S.mview === 'tsm' ? 'manual' : 'tsm'; tsmPending = null; render(); } },
       null,
       { t: '0-pkt\noperat', on: S.mview === 'zero', a: () => { S.mview = S.mview === 'zero' ? 'manual' : 'zero'; render(); } },
-      { t: 'Mät\nverkt.', a: notYet('Mät verktyg') }, null,
-      { t: 'Posi-\ntion', a: notYet('Positionering') }, { t: 'Skrubb', a: notYet('Skrubbning') }, null];
+      { t: 'Mät\nverkt.', on: S.mview === 'mat', a: () => { S.mview = S.mview === 'mat' ? 'manual' : 'mat'; render(); } }, null,
+      { t: 'Posi-\ntion', on: S.mview === 'pos', a: () => { S.mview = S.mview === 'pos' ? 'manual' : 'pos'; render(); } },
+      { t: 'Skrubb', on: S.mview === 'skrubb', a: () => { S.mview = S.mview === 'skrubb' ? 'manual' : 'skrubb'; render(); } }, null];
     let r = [null, { t: 'Nollpkt.\nförflyttn.', a: () => { goArea('tools'); S.tview = 'offsets'; render(); } }];
     if (S.mview === 'zero') r = r.concat([null, null, null, null, { t: 'Avbrott', a: () => { S.mview = 'manual'; render(); } }, { t: 'Sätt\n0-pkt.ff', a: setZero }]);
     if (S.mview === 'tsm') r = r.concat([null, null, null, null, { t: 'Avbrott', a: () => { S.mview = 'manual'; render(); } },
       { t: 'Cykel\nstart', cls: 'go', a: () => { const M = mach(); Object.assign(M, { tool: tsmPending.tool, S: tsmPending.S, sp: tsmPending.sp }); tsmPending = null; save(); S.mview = 'manual'; setMsg(`T=${M.tool} inväxlat, S${M.S} ${M.sp}.`); render(); } }]);
+    const avb = { t: 'Avbrott', a: () => { S.mview = 'manual'; render(); } };
+    if (S.mview === 'mat') r = r.concat([null, null, null, null, avb, { t: 'Sätt\nlängd', a: matSatt }]);
+    if (S.mview === 'pos') r = r.concat([null, null, null, null, avb, { t: 'Cykel\nstart', a: posStart }]);
+    if (S.mview === 'skrubb') r = r.concat([null, null, null, null, avb, { t: 'Cykel\nstart', a: skrubbStart }]);
     return [b, r];
+  }
+
+  // ---- Mät verktyg, Position, Skrubb
+  const curTool = () => DB.tools.find((x) => x.name === mach().tool) || DB.tools[0];
+  function matPanel() {
+    const M = mach(), t = curTool(); M.matAx = M.matAx || 'Z';
+    return `<div class="mhead"><span>Mät verktyg</span><span>${esc(t.name)}</span></div><div class="body"><div class="zf" style="width:100%">
+      <div class="row"><span>Axel</span><span class="tag" id="mAx">${M.matAx}</span><span>${M.matAx === 'Z' ? 'skäret mot planytan' : 'skäret mot en uppmätt diameter'}</span></div>
+      <div class="row"><span>${M.matAx === 'Z' ? 'Z0' : 'Ø'}</span><input id="mRef" inputmode="decimal" value="${f3(M.matAx === 'Z' ? (M.matZ || 0) : (M.matD || curXA()))}"><span>${M.matAx === 'Z' ? 'planytans läge (ABS)' : 'diametern du mätt med skjutmått'}</span></div>
+      <div class="row"><span>Längd X</span><b>${f3(t.lx)}</b><span>Längd Z</span><b>${f3(t.lz)}</b></div>
+      <p style="font:13px Arial;color:#345;margin:6px 0">Kör fram med knapparna under skärmen tills skäret nuddar ${M.matAx === 'Z' ? 'planytan' : 'diametern'}, skriv in måttet och tryck <b>Sätt längd</b>. Står skäret rätt ändras längden inte.</p></div></div>`;
+  }
+  function matSatt() {
+    const M = mach(), t = curTool(), ref = parseNum($('#mRef').value);
+    if (ref == null) return setMsg('Skriv in ett mått först.');
+    if (M.matAx === 'Z') { const old = t.lz; M.matZ = ref; t.lz = +(t.lz + (M.z - (DB.offsets.G54.Z + ref))).toFixed(3); setMsg(`${t.name}: Längd Z ${f3(old)} → ${f3(t.lz)}.` + (Math.abs(M.z - M.faceZ) > 0.01 ? ' OBS: skäret låg inte mot planytan!' : '')); }
+    else { const old = t.lx; M.matD = ref; t.lx = +(t.lx + (M.x - ref)).toFixed(3); setMsg(`${t.name}: Längd X ${f3(old)} → ${f3(t.lx)}.` + (Math.abs(M.x - curXA()) > 0.01 || M.z > M.faceZ ? ' OBS: skäret låg inte mot diametern!' : '')); }
+    save(); render();
+  }
+  function posPanel() {
+    const M = mach();
+    return `<div class="mhead"><span>Position</span><span>snabbgång</span></div><div class="body"><div class="zf" style="width:100%">
+      <div class="row"><span>X</span><input id="pX" inputmode="decimal" value="${f3(M.x)}"><span>ABS (diameter)</span></div>
+      <div class="row"><span>Z</span><input id="pZ" inputmode="decimal" value="${f3(M.z - DB.offsets.G54.Z)}"><span>ABS (mot G54)</span></div>
+      <p style="font:13px Arial;color:#345;margin:6px 0">Skriv in målet och tryck <b>Cykel start</b>. Verktyget åker i snabbgång rakt dit, så se till att vägen är fri.</p></div></div>`;
+  }
+  function posStart() {
+    const M = mach(), x = parseNum($('#pX').value), zw = parseNum($('#pZ').value);
+    if (x == null || zw == null) return setMsg('Fyll i X och Z.');
+    const z = zw + DB.offsets.G54.Z, XA = curXA();
+    for (let i = 1; i <= 100; i++) {
+      const xi = M.x + (x - M.x) * i / 100, zi = M.z + (z - M.z) * i / 100;
+      if (xi < XA - 0.001 && zi < M.faceZ - 0.001) { M.x = +(M.x + (x - M.x) * (i - 1) / 100).toFixed(3); M.z = +(M.z + (z - M.z) * (i - 1) / 100).toFixed(3); save(); setAlarm('KROCK: snabbgången går genom ämnet. Kör först ut i X eller Z.'); return render(); }
+    }
+    M.x = x; M.z = z; save(); setAlarm(''); setMsg('Positionen nådd.'); render();
+  }
+  function skrubbPanel() {
+    return `<div class="mhead"><span>Skrubb</span><span>plana planytan</span></div><div class="body"><div class="zf" style="width:100%">
+      <div class="row"><span>Djup</span><input id="sD" inputmode="decimal" value="0.500"><span>mm att plana bort</span></div>
+      <p style="font:13px Arial;color:#345;margin:6px 0">Planar bort material från planytan med aktuellt verktyg. Spindeln måste gå (T,S,M → M3). Efteråt ligger planytan längre in, och nollpunkten behöver sättas om.</p></div></div>`;
+  }
+  function skrubbStart() {
+    const M = mach(), d = parseNum($('#sD').value);
+    if (!(d > 0)) return setMsg('Djupet måste vara större än 0.');
+    if (M.sp === 'M5') { setAlarm('Spindeln står still. Starta den med T,S,M (M3) först.'); return render(); }
+    M.faceZ = +(M.faceZ - d).toFixed(3); M.z = Math.max(M.z, M.faceZ + 2); save(); setAlarm('');
+    setMsg(`Planat ${f3(d)} mm. Planytan ligger nu ${f3(M.faceZ - DB.offsets.G54.Z)} mot G54. Sätt om nollpunkten med 0-pkt operat.`); render();
+  }
+  function bindMach() {
+    const ax = $('#mAx'); if (ax) ax.addEventListener('click', () => { const M = mach(); M.matAx = M.matAx === 'Z' ? 'X' : 'Z'; save(); render(); });
   }
 
   // jogg
@@ -1045,6 +1163,35 @@
 
   // ------------------------------------------------------------ verktyg och nollpunkter
   function renderTools() {
+    if (S.tview === 'wear') {
+      const rows = DB.tools.map((t, i) => `<tr data-i="${i}" class="${i === S.tlSel ? 'sel' : ''}"><td class="ty">${TOOLSVG(t)}</td><td>${esc(t.name)}</td><td class="c">1</td>
+        <td><input class="num" data-w="dx" data-i="${i}" value="${f3(t.dx || 0)}"></td><td><input class="num" data-w="dz" data-i="${i}" value="${f3(t.dz || 0)}"></td></tr>`).join('');
+      $('#sMain').innerHTML = `<div class="tlist tl2"><table><tr><th>Typ</th><th>Verktygsnamn</th><th>D</th><th>Δ Längd X</th><th>Δ Längd Z</th></tr>${rows}</table>
+        <p style="padding:8px;font:13px Arial;color:#345">Förslitning: blir detaljen för stor med ett verktyg, skriv in skillnaden här i stället för att ändra programmet. ΔX = −0.100 gör diametern 0,1 mm mindre (i diameter). Värdena används i simuleringen.</p></div>`;
+      $('#sSubL').textContent = 'Verktygsförslitning';
+      $('#sMain').querySelectorAll('input[data-w]').forEach((inp) => inp.addEventListener('change', () => { const v = parseNum(inp.value); if (v != null) { DB.tools[+inp.dataset.i][inp.dataset.w] = v; save(); } }));
+      $('#sInfo').textContent = S.msg || 'Verktygsförslitning ΔX/ΔZ. Negativt ΔX = mindre diameter, negativt ΔZ = längre in mot chucken.'; S.msg = '';
+      return;
+    }
+    if (S.tview === 'mag') {
+      const rows = DB.tools.map((t, i) => `<tr data-i="${i}" class="${i === S.tlSel ? 'sel' : ''}"><td class="c"><b>${i + 1}</b></td><td class="ty">${TOOLSVG(t)}</td><td>${esc(t.name)}</td><td>${esc(TYP[t.typ] || '')}</td><td class="c">${mach().tool === t.name ? '◀ i spindeln' : ''}</td></tr>`).join('');
+      $('#sMain').innerHTML = `<div class="tlist tl2"><table><tr><th>Plats</th><th>Typ</th><th>Verktygsnamn</th><th>Sort</th><th></th></tr>${rows}</table></div>`;
+      $('#sSubL').textContent = 'Magasin (revolver)';
+      $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => tr.addEventListener('click', () => { S.tlSel = +tr.dataset.i; renderTools(); }));
+      $('#sInfo').textContent = S.msg || 'Revolverns platser. Markera ett verktyg och flytta det upp eller ner. Platsnumret är T-numret i G-kod (T1, T2 ...).'; S.msg = '';
+      return;
+    }
+    if (S.tview === 'rpar') {
+      DB.rpar = DB.rpar || {};
+      let rows = '';
+      for (let i = 0; i < 50; i++) rows += `<tr><td><b>R${i}</b></td><td><input class="num" data-r="R${i}" value="${f3(DB.rpar['R' + i] || 0)}"></td><td style="color:#567">${DB.rpar['R' + i] ? '' : ''}</td></tr>`;
+      $('#sMain').innerHTML = `<div class="tlist tl2"><table><tr><th>Parameter</th><th>Värde</th><th></th></tr>${rows}</table>
+        <p style="padding:8px;font:13px Arial;color:#345">Skriv t.ex. <b>R1</b> i stället för ett tal i ett fält i ett steg (X1, Z1, F ...). Då används värdet härifrån när programmet simuleras.</p></div>`;
+      $('#sSubL').textContent = 'R-parametrar';
+      $('#sMain').querySelectorAll('input[data-r]').forEach((inp) => inp.addEventListener('change', () => { const v = parseNum(inp.value); if (v != null) { DB.rpar[inp.dataset.r] = v; save(); } }));
+      $('#sInfo').textContent = 'R-parametrar R0–R49.';
+      return;
+    }
     if (S.tview === 'offsets') {
       const rows = ['G54', 'G55', 'G56', 'G57'].map((k) => `<tr><td><b>${k}</b></td><td><input class="num" data-o="${k}" data-a="X" value="${f3(DB.offsets[k].X)}"></td><td><input class="num" data-o="${k}" data-a="Z" value="${f3(DB.offsets[k].Z)}"></td></tr>`).join('');
       $('#sMain').innerHTML = `<div class="tlist"><table><tr><th>Nollpunktsförflyttning</th><th>X [mm]</th><th>Z [mm]</th></tr>${rows}</table>
@@ -1115,10 +1262,10 @@
   function toolsKeys() {
     const b = [
       { t: 'Verkt.\nlista', on: S.tview === 'list', a: () => { S.tview = 'list'; S.tSub = null; render(); } },
-      { t: 'Verkt.\nförsl.', a: notYet('Verktygsförslitning') }, null,
-      { t: 'Mag-\nsin', a: notYet('Magasin') },
+      { t: 'Verkt.\nförsl.', on: S.tview === 'wear', a: () => { S.tview = 'wear'; S.tSub = null; render(); } }, null,
+      { t: 'Mag-\nsin', on: S.tview === 'mag', a: () => { S.tview = 'mag'; S.tSub = null; render(); } },
       { t: '0-pkt\nförfl.', on: S.tview === 'offsets', a: () => { S.tview = 'offsets'; S.tSub = null; render(); } },
-      { t: 'R-para\nmeter', a: notYet('R-parametrar') }];
+      { t: 'R-para\nmeter', on: S.tview === 'rpar', a: () => { S.tview = 'rpar'; S.tSub = null; render(); } }];
     if (S.tview === 'list' && S.tSub === 'nytt') {
       const mk = (typ, extra) => () => {
         DB.tools.push(Object.assign({ name: 'NYTT_' + typ.toUpperCase() + '_' + (DB.tools.length + 1), typ, lx: 0, lz: 0 }, extra));
@@ -1133,9 +1280,12 @@
         { t: 'Gängtapp', a: mk('tapp', { diam: 10, stigning: 1.5 }) },
         { t: 'Avbrott', a: () => { S.tSub = null; render(); } }]];
     }
+    if (S.tview === 'mag') return [b, [
+      { t: 'Flytta\nupp', a: () => { const i = S.tlSel; if (i > 0) { [DB.tools[i - 1], DB.tools[i]] = [DB.tools[i], DB.tools[i - 1]]; S.tlSel--; save(); render(); } } },
+      { t: 'Flytta\nner', a: () => { const i = S.tlSel; if (i < DB.tools.length - 1) { [DB.tools[i + 1], DB.tools[i]] = [DB.tools[i], DB.tools[i + 1]]; S.tlSel++; save(); render(); } } }]];
     const r = S.tview === 'list' ? [
       { t: 'Nytt\nverktyg', sub: true, a: () => { S.tSub = 'nytt'; render(); } },
-      { t: 'Mät\nverktyg', a: notYet('Mät verktyg') }, null,
+      { t: 'Mät\nverktyg', a: () => { const t = DB.tools[S.tlSel]; if (t) mach().tool = t.name; save(); goArea('machine'); S.mview = 'mat'; render(); } }, null,
       { t: 'Radera', h: 'Raderar det markerade verktyget ur verktygslistan.', cls: 'red', a: () => {
         const t = DB.tools[S.tlSel]; if (!t) return;
         const used = Object.entries(DB.programs).filter(([, p]) => p.blocks.some((bb) => bb.T === t.name)).map(([nn]) => nn);
@@ -1143,7 +1293,7 @@
         S.confirmDel = false; DB.tools.splice(S.tlSel, 1); S.tlSel = Math.max(0, S.tlSel - 1); save(); render();
       } },
       null,
-      { t: 'Skärstål', a: notYet('Skärstål (flera skär per verktyg)') },
+      { t: 'Skärstål', a: () => { const t = DB.tools[S.tlSel]; setMsg(`${t ? t.name : 'Verktyget'} har ett skär: D1. På maskinen kan ett verktyg ha flera skär (D1, D2 ...) med egna längder, t.ex. ett stickstål som mäts in på båda hörnen. Tränaren använder alltid D1.`); render(); } },
       { t: 'Sortera', a: () => { DB.tools.sort((x, y) => x.name.localeCompare(y.name, 'sv')); save(); render(); } }] : [];
     return [b, r];
   }
@@ -1161,7 +1311,7 @@
     }
     const rows = names.map((n, i) => {
       const p = DB.programs[n];
-      return `<tr data-i="${i}" class="${i === S.pmSel ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="nm" style="width:46%">${esc(n)}${n === DB.current ? ' ◂' : ''}${p.header.ritning ? ' 📄' : ''}</td><td>MPF</td><td>${p.blocks.length + 2} rader</td><td>${esc(p.datum || '2026-12-22')}</td></tr>`;
+      return `<tr data-i="${i}" class="${i === S.pmSel ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="nm" style="width:46%">${esc(n)}${n === DB.current ? ' ◂' : ''}${p.header.ritning ? ' 📄' : ''}</td><td>${p.typ === 'gkod' ? 'MPF G-kod' : 'MPF'}</td><td>${p.blocks.length + 2} rader</td><td>${esc(p.datum || '2026-12-22')}</td></tr>`;
     }).join('');
     $('#sMain').innerHTML = `<div class="plist"><table><tr style="background:#c4d1df;cursor:default"><td class="ic"></td><td>Namn</td><td>Typ</td><td>Längd</td><td>Datum</td></tr>${rows}</table></div>`;
     $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => {
@@ -1184,7 +1334,7 @@
     if (S.dialog) return [[], [null, null, null, null, null, null, { t: 'Avbrott', a: () => { S.dialog = null; render(); } }, { t: 'OK', a: dialogOk }]];
     if (S.pmSub === 'nytt') return [[], [
       { t: 'ShopTurn\nprogram', a: () => { S.pmSub = null; S.dialog = { title: 'Nytt ShopTurn-program', text: 'Ange namn på det nya programmet:', value: '', ok: (n) => { DB.programs[n] = { header: D.header(), blocks: [], datum: new Date().toISOString().slice(0, 10) }; DB.current = n; S.sel = 0; S.area = 'program'; S.view = 'list'; openForm(); setMsg('Fyll i programhuvudet: ämne, mått och återdrag. Tryck sedan Anta.'); } }; render(); } },
-      { t: 'G-kod\nprogram', a: notYet('G-kodprogram (DIN/ISO)') },
+      { t: 'G-kod\nprogram', a: () => { S.pmSub = null; S.dialog = { title: 'Nytt G-kodprogram', text: 'Ange namn på det nya programmet:', value: '', ok: (n) => { DB.programs[n] = { typ: 'gkod', header: D.header(), blocks: [], text: GKOD_MALL, datum: new Date().toISOString().slice(0, 10) }; DB.current = n; S.sel = 0; S.area = 'program'; S.view = 'list'; setMsg('Skriv G-koden. Ämnet ställer du in med Ämne till höger. Simulation kör koden.'); } }; render(); } },
       null, null, null, null,
       { t: 'Avbrott', a: () => { S.pmSub = null; render(); } }]];
     return [[], [
@@ -1296,7 +1446,11 @@
     }
 
     if (S.area === 'program') {
-      if (S.view === 'list') { renderList(); keys(PROG_BOTTOM(), menuRight(), { subRight: S.menu && S.menu !== 'bearbeta' }); }
+      if (S.view === 'list' && prog().typ === 'gkod') {
+        renderGedit();
+        keys([null, null, null, null, null, null, { t: 'Simula\ntion', a: () => openSim() }, null],
+          [{ t: 'Ämne', a: () => { S.sel = 0; openForm(); } }, { t: 'Exempel-\nkod', h: 'Ersätter texten med exempelkoden (det du skrivit försvinner).', a: () => { prog().text = GKOD_MALL; save(); render(); } }]);
+      } else if (S.view === 'list') { renderList(); keys(PROG_BOTTOM(), menuRight(), { subRight: S.menu && S.menu !== 'bearbeta' }); }
       else if (S.view === 'form') {
         renderForm();
         if (!S.form.isHeader && S.form.block.cyc === 'kontur') keys(PROG_BOTTOM(), contourKeys());

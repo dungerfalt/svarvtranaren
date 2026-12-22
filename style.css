@@ -378,3 +378,10 @@ body.mobl:not(.omr-maskin) #jog { display: none; }
 .simspeed b { min-width: 42px; text-align: right; }
 body.mob .simspeed input, body.mobl .simspeed input { width: 90px; }
 body.mob .simspeed button, body.mobl .simspeed button { width: 30px; height: 28px; }
+.gedit { position: absolute; left: 0; right: 0; top: 0; bottom: 70px; display: flex; background: #fff; border-bottom: 1px solid #8a9ab0; }
+.gnr { width: 54px; overflow: hidden; background: #c9d4e2; color: #345; font: 13px/19px "Lucida Console", monospace; padding: 4px 4px 0 0; text-align: right; }
+.gedit textarea { flex: 1; border: 0; resize: none; outline: none; font: 14px/19px "Lucida Console", Consolas, monospace; padding: 4px 6px; color: #000; background: #fff; white-space: pre; }
+.gvarn { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; overflow: auto; background: #fff3cd; font-size: 12px; padding: 3px 6px; color: #7a4a00; }
+.gvarn .gok { color: #146b1f; }
+body.mob .gedit textarea, body.mobl .gedit textarea { font-size: 13px; line-height: 18px; }
+body.mob .gnr, body.mobl .gnr { font-size: 11px; line-height: 18px; }

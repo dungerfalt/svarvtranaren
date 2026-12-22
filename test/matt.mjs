@@ -36,11 +36,11 @@ try {
   // MÄTPROV: simulerar programmen och mäter den färdiga detaljen mot programmets mått.
   const res = await ev(`(()=>{
     const out = []; let fel = 0;
-    const kor = (namn, uteslut) => {
-      const p = JSON.parse(JSON.stringify(__ST.DB.programs[namn]));
+    const kor = (namn, uteslut, verktyg, rpar) => {
+      const p = typeof namn === 'string' ? JSON.parse(JSON.stringify(__ST.DB.programs[namn])) : namn;
       if (uteslut) p.blocks = p.blocks.filter(b => !uteslut.includes(b.cyc));
       const cv = document.createElement('canvas'); cv.width = 800; cv.height = 500;
-      const s = new ST_Sim(cv, {}); s.load(p, __ST.DB.tools); s.runToEnd();
+      const s = new ST_Sim(cv, {}); s.load(p, verktyg || __ST.DB.tools, { rpar: rpar || {}, programs: __ST.DB.programs }); s.runToEnd();
       if (s.alarm) out.push('ALARM ' + namn + ': ' + s.alarm);
       return s;
     };
@@ -83,6 +83,30 @@ try {
     koll(s, 'FRIST', 'botten Ø vid Z-38', s.matYtter(-38), 49.2);
     koll(s, 'FRIST', 'utlopp 15°: Ø vid Z-36,5', s.matYtter(-36.5), 50 - 2 * 0.5 * t15);
     koll(s, 'FRIST', 'Ø vid Z-35 (före fristicket)', s.matYtter(-35), 50);
+    const H = (o) => Object.assign({ G: 'G54', amne: 'cyl', XA: 60, XI: 0, ZA: 1, ZI: 60, ZB: -45, XRA: 1, ZRA: 1, XT: 150, ZT: 150, SC: 1, S1: 3000 }, o || {});
+    // G-kod
+    s = kor({ typ: 'gkod', header: H(), blocks: [], text: ['T="FINSKAR_UTV" D1', 'G96 S180 LIMS=3000 M3', 'G0 X62 Z2', 'G1 Z0 F0.1', 'X-1.6', 'G0 X40 Z1', 'G1 Z-15 F0.15', 'G2 X50 Z-20 CR=5', 'G1 X62', 'G0 Z5', 'M30'].join('\\n') });
+    koll(s, 'GKOD', 'planyta Z vid Ø20', s.matPlan(10), 0);
+    koll(s, 'GKOD', 'Ø vid Z-10', s.matYtter(-10), 40);
+    koll(s, 'GKOD', 'G2 CR=5: Ø vid Z-17,5', s.matYtter(-17.5), 2 * (25 - Math.sqrt(25 - 6.25)));
+    koll(s, 'GKOD', 'Ø vid Z-30 (orört)', s.matYtter(-30), 60);
+    // förslitning ΔX = -0.2 på finsvarvstålet
+    const vt = JSON.parse(JSON.stringify(__ST.DB.tools)); vt.find((t) => t.name === 'FINSKAR_UTV').dx = -0.2;
+    s = kor('ECCENTRIC_R200_D35', null, vt);
+    koll(s, 'FÖRSL', 'ΔX -0,2: Ø vid Z-5 (47 - 0,2)', s.matYtter(-5), 46.8);
+    // R-parameter i ett fält
+    s = kor({ header: H({ XA: 50 }), blocks: [{ cyc: 'sv1', T: 'FINSKAR_UTV', F: 0.15, V: 150, vs: 'V', bearb: 'kompl', sida: 'utv', lage: 'längs', X0: 50, Z0: 0, X1: 'R7', Z1: -10, D: 2, UX: 0.1, UZ: 0.05 }] }, null, null, { R7: 44 });
+    koll(s, 'RPAR', 'X1 = R7 = 44: Ø vid Z-5', s.matYtter(-5), 44);
+    // Borra brotsch
+    s = kor({ header: H(), blocks: [{ cyc: 'brotsch', T: 'krtholsbor16,5sva', F: 0.1, V: 600, vs: 'S', typ: 'brotsch', Z0: 0, Z1: -20, DT: 0.5, FR: 0.2 }] });
+    koll(s, 'BROTSCH', 'hål Ø vid Z-10', s.matHal(-10), 16.5);
+    koll(s, 'BROTSCH', 'inget hål vid Z-25', s.matHal(-25), 0);
+    // Kontur-instick med stickstål
+    const k2 = JSON.parse(JSON.stringify(__ST.DB.programs.OVNING_2_KONTUR));
+    k2.blocks = [k2.blocks[0], k2.blocks[1], { cyc: 'kinst', T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', KN: 'AXELTAPP', bearb: 'kompl', X0: 50, UX: 0.1 }];
+    s = kor(k2);
+    koll(s, 'INSTICK', 'Ø vid Z-5', s.matYtter(-5), 24);
+    koll(s, 'INSTICK', 'Ø vid Z-33', s.matYtter(-33), 40);
     return out.join('\\n') + '\\nANTAL FEL: ' + fel;
   })()`);
   console.log(res);

@@ -21,12 +21,12 @@
       this._last = 0;
     }
 
-    load(prog, tools) {
+    load(prog, tools, opts) {
       this.prog = prog;
       this.H = prog.header;
       this.toolMap = {};
       tools.forEach(t => { this.toolMap[t.name] = t; });
-      const r = root.ST_CYCLES.buildPath(prog, tools);
+      const r = root.ST_CYCLES.buildPath(prog, tools, opts || {});
       this.moves = r.moves;
       this.warnings = r.warnings;
       this.startPos = r.start;

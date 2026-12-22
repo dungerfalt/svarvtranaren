@@ -192,6 +192,77 @@
         num('UZ', 'UZ', 'mm', 'Finbearbetningsmån i Z som grovningen lämnar.', { show: isRough }),
       ],
     },
+    polar: {
+      name: 'Rak polär', group: 'rak', icon: 'polar', path: null,
+      fields: [
+        num('XP', 'X pol', 'ABS', 'Polens (mittpunktens) X, diameter.'),
+        num('ZP', 'Z pol', 'ABS', 'Polens Z.'),
+        num('L', 'L', 'mm', 'Avståndet från polen till målpunkten (radie i polärkoordinater).'),
+        num('A', 'α', '°', 'Vinkeln till målpunkten, räknat från Z+ (åt höger) och moturs (uppåt = 90°).'),
+        tog('G', '', [['1', 'matning'], ['0', 'snabbgång']], 'Matning eller snabbgång.'),
+        num('F', 'F', 'mm/v', 'Matning.', { show: (b) => b.G !== '0' }),
+      ],
+    },
+    korfran: {
+      name: 'Kör från', group: 'rak', icon: 'korfran', path: null,
+      fields: [
+        tog('M', 'Kör till', [['Z', 'Återdrag i Z (ZRA)'], ['XZ', 'Återdrag i Z och X'], ['T', 'Verktygsväxlingspunkt']], 'Tryck för att växla. Var verktyget ska åka i snabbgång, t.ex. efter Rak/Cirkel-steg innan nästa cykel.'),
+      ],
+    },
+    brotsch: {
+      name: 'Borra Brotsch', group: 'borra', icon: 'borr', path: pathBrotsch,
+      fields: [
+        ...T_F_V,
+        tog('typ', 'Bearbetning', [['borra', 'Borra'], ['brotsch', 'Brotscha']], 'Borra: backar ut i snabbgång. Brotscha: backar ut med matning så att hålets yta inte repas.'),
+        num('Z0', 'Z0', 'ABS', 'Var bearbetningen börjar, oftast planytan 0.'),
+        num('Z1', 'Z1', 'ABS', 'Djup (ABS).'),
+        num('DT', 'DT', 's', 'Uppehållstid i botten (sekunder), så att botten blir ren.'),
+        num('FR', 'F ut', 'mm/v', 'Matning ut ur hålet vid brotschning.', { show: (b) => b.typ === 'brotsch' }),
+      ],
+    },
+    kinst: {
+      name: 'Kontur-instick', group: 'kontur', icon: 'kinst', path: (b, H, t, w, tag, pc) => pathInstick(b, H, t, w, tag, pc, false),
+      fields: [
+        ...T_F_V,
+        { k: 'KN', label: 'Kontur', type: 'kref', help: 'Konturen som ska stickas (Kontur svarvn → Ny kontur).' },
+        tog('bearb', 'Bearbetning', [['grov', '▽'], ['fin', '▽▽▽'], ['kompl', '▽+▽▽▽']], 'Tryck för att växla. ▽ = stick bredvid varandra, ▽▽▽ = fin längs konturen.'),
+        num('X0', 'XA', 'ABS', 'Diametern där stickningen börjar (ytan).'),
+        num('UX', 'UX', 'mm', 'Mån som grovstickningen lämnar (radiellt).', { show: isRough }),
+      ],
+    },
+    kinsv: {
+      name: 'Instick-svarvning', group: 'kontur', icon: 'kinst', path: (b, H, t, w, tag, pc) => pathInstick(b, H, t, w, tag, pc, true),
+      fields: [
+        ...T_F_V,
+        { k: 'KN', label: 'Kontur', type: 'kref', help: 'Konturen som ska bearbetas (Kontur svarvn → Ny kontur).' },
+        tog('bearb', 'Bearbetning', [['grov', '▽'], ['fin', '▽▽▽'], ['kompl', '▽+▽▽▽']], 'Tryck för att växla. ▽ = sticka och svarva i sidled, ▽▽▽ = fin längs konturen.'),
+        num('X0', 'XA', 'ABS', 'Diametern där bearbetningen börjar (ytan).'),
+        num('UX', 'UX', 'mm', 'Mån som grovningen lämnar (radiellt).', { show: isRough }),
+      ],
+    },
+    inst: {
+      name: 'Inställningar', group: 'diverse', icon: 'inst', path: null,
+      fields: [
+        num('SC', 'SC', 'mm', 'Nytt säkerhetsavstånd från och med detta steg.'),
+        num('XRA', 'XRA', 'ink', 'Nytt återdrag i X.'),
+        num('ZRA', 'ZRA', 'ink', 'Nytt återdrag i Z.'),
+        num('S1', 'S1', 'varv/min', 'Ny varvtalsgräns.'),
+      ],
+    },
+    upprepa: {
+      name: 'Upprepa', group: 'diverse', icon: 'upprepa', path: null,
+      fields: [
+        num('FRAN', 'Från N', '', 'Första steget som ska upprepas (N-numret i listan).'),
+        num('TILL', 'Till N', '', 'Sista steget som ska upprepas.'),
+        num('ANT', 'Antal', 'gånger', 'Hur många gånger stegen körs en gång till.'),
+      ],
+    },
+    uprog: {
+      name: 'Underprogram', group: 'diverse', icon: 'uprog', path: null,
+      fields: [
+        { k: 'P', label: 'Program', type: 'pref', help: 'Programmet som anropas. Dess steg körs här, med det här programmets ämne.' },
+      ],
+    },
     verktyg: {
       name: 'Verktyg', group: 'rak', icon: 'verktyg', path: null,
       fields: [
@@ -221,6 +292,14 @@
     borr: { T: 'krtholsbor16,5sva', F: 0.1, V: 1000, vs: 'S', Z0: 0, Z1: -30, spon: 'nej', DP: 10 },
     gcent: { T: 'GÄNGTAPP_M10', P: 1.5, V: 300, vs: 'S', Z0: 0, Z1: -15 },
     verktyg: { T: 'FINSKAR_UTV', V: 150, vs: 'V' },
+    polar: { XP: 0, ZP: 0, L: 30, A: 90, G: '1', F: 0.1 },
+    korfran: { M: 'Z' },
+    brotsch: { T: 'krtholsbor16,5sva', F: 0.1, V: 600, vs: 'S', typ: 'brotsch', Z0: 0, Z1: -20, DT: 0.5, FR: 0.2 },
+    kinst: { T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', KN: '', bearb: 'kompl', X0: 60, UX: 0.1 },
+    kinsv: { T: 'STICKSTÅL_3mm_L26', F: 0.05, V: 100, vs: 'V', KN: '', bearb: 'kompl', X0: 60, UX: 0.1 },
+    inst: { SC: 1, XRA: 1, ZRA: 1, S1: 3000 },
+    upprepa: { FRAN: 10, TILL: 10, ANT: 1 },
+    uprog: { P: '' },
     cirm: { X: 50, Z: -20, I: 0, K: -5, dir: 'G2', F: 0.1 },
     cirr: { X: 50, Z: -20, R: 5, dir: 'G2', F: 0.1 },
     kontur: { namn: 'KONTUR_1', X0: 0, Z0: 0, el: [
@@ -251,6 +330,13 @@
       case 'borr': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} Z0=${fmtN(b.Z0)} Z1=${fmtN(b.Z1)}`;
       case 'gcent': return `T=${b.T} P=${fmtN(b.P)} ${vsTxt(b)} Z1=${fmtN(b.Z1)}`;
       case 'verktyg': return `T=${b.T} ${vsTxt(b)}`;
+      case 'polar': return `pol X${fmtN(b.XP)} Z${fmtN(b.ZP)} L=${fmtN(b.L)} α=${fmtN(b.A)}° ${b.G === '0' ? 'snabbgång' : 'F' + fmtN(b.F) + '/v'}`;
+      case 'korfran': return { Z: 'återdrag Z', XZ: 'återdrag X och Z', T: 'till verktygsväxlingspunkten' }[b.M] || '';
+      case 'brotsch': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} ${b.typ === 'brotsch' ? 'brotscha' : 'borra'} Z1=${fmtN(b.Z1)} DT=${fmtN(b.DT)}s`;
+      case 'kinst': case 'kinsv': return `T=${b.T} F${fmtN(b.F)}/v ${vsTxt(b)} ${b.KN || '?'}`;
+      case 'inst': return `SC=${fmtN(b.SC)} XRA=${fmtN(b.XRA)} ZRA=${fmtN(b.ZRA)} S1=${fmtN(b.S1)}`;
+      case 'upprepa': return `N${fmtN(b.FRAN)} – N${fmtN(b.TILL)}  ${fmtN(b.ANT)} gång(er) till`;
+      case 'uprog': return `${b.P || '?'}`;
       case 'rak': return `X${fmtN(b.X)} Z${fmtN(b.Z)} ${b.G === '0' ? 'snabbgång' : 'F' + fmtN(b.F) + '/v'}`;
       case 'cirm': return `${b.dir} X${fmtN(b.X)} Z${fmtN(b.Z)} I${fmtN(b.I)} K${fmtN(b.K)} F${fmtN(b.F)}/v`;
       case 'cirr': return `${b.dir} X${fmtN(b.X)} Z${fmtN(b.Z)} R${fmtN(b.R)} F${fmtN(b.F)}/v`;
@@ -265,6 +351,14 @@
     if (b.cyc === 'borr') return 'Borra centrum';
     if (b.cyc === 'gcent') return 'Gänga centrum';
     if (b.cyc === 'verktyg') return 'Verktyg';
+    if (b.cyc === 'polar') return 'Rak polär';
+    if (b.cyc === 'korfran') return 'Kör från';
+    if (b.cyc === 'brotsch') return b.typ === 'brotsch' ? 'Brotscha' : 'Borra';
+    if (b.cyc === 'kinst') return 'Instick';
+    if (b.cyc === 'kinsv') return 'Instick-svarv';
+    if (b.cyc === 'inst') return 'Inställningar';
+    if (b.cyc === 'upprepa') return 'Upprepa';
+    if (b.cyc === 'uprog') return 'Underprogram';
     if (b.cyc === 'rak') return 'Rak';
     if (b.cyc === 'cirm' || b.cyc === 'cirr') return 'Cirkel';
     if (b.cyc === 'kontur') return 'Kontur';
@@ -653,30 +747,99 @@
     return pts;
   }
 
+
+  function pathBrotsch(b, H, t, warn, tag) {
+    if (t.typ !== 'borr') warn(`${tag}: ${t.name} är ingen borr/brotsch.`);
+    const pts = [{ x: 0, z: b.Z0 + H.SC, rapid: true }, { x: 0, z: b.Z1, rapid: false }];
+    if (+b.DT > 0) pts.push({ dwell: +b.DT });
+    if (b.typ === 'brotsch') pts.push({ x: 0, z: b.Z0 + H.SC, rapid: false, fOverride: +b.FR || b.F });
+    else pts.push({ x: 0, z: b.Z0 + H.SC, rapid: true });
+    return pts;
+  }
+
+  // Kontur-instick och instickssvarvning med stickstål efter en kontur (utvändigt).
+  function pathInstick(b, H, t, warn, tag, prog, sidled) {
+    const pts = [];
+    const k = (prog.blocks || []).find((x) => x.cyc === 'kontur' && x.namn === b.KN);
+    if (!k) { warn(`${tag}: konturen "${b.KN || ''}" finns inte. Lägg en kontur före.`); return pts; }
+    if (t.typ !== 'stick') { warn(`${tag}: ${t.name} är inget stickstål.`); return pts; }
+    const P = contourPoints(k).pts;
+    if (P.length < 2) return pts;
+    const w = t.bredd || 3, rs = (+b.X0) / 2, SC = H.SC, xo = b.X0 + 2 * SC;
+    const zHi = Math.max(...P.map((p) => p.z)), zLo = Math.min(...P.map((p) => p.z));
+    if (zHi - zLo < w - 1e-6) warn(`${tag}: konturen är smalare än stickstålet (${w} mm).`);
+    // största konturradie inom stålets bredd runt zc
+    const rAt = (z) => { let r = null; for (let i = 1; i < P.length; i++) { const a = P[i - 1], c = P[i]; const lo = Math.min(a.z, c.z), hi = Math.max(a.z, c.z); if (z >= lo - 1e-9 && z <= hi + 1e-9) { const rr = hi - lo < 1e-9 ? Math.max(a.r, c.r) : a.r + ((z - a.z) / (c.z - a.z)) * (c.r - a.r); r = r == null ? rr : Math.max(r, rr); } } return r; };
+    const rWin = (zc) => { let r = -Infinity; for (let i = 0; i <= 20; i++) { const z = zc - w / 2 + (w * i) / 20; const v = rAt(Math.min(zHi, Math.max(zLo, z))); if (v != null) r = Math.max(r, v); } P.forEach((p) => { if (p.z >= zc - w / 2 && p.z <= zc + w / 2) r = Math.max(r, p.r); }); return r; };
+    const rough = b.bearb !== 'fin', fin = b.bearb !== 'grov';
+    const ux = b.bearb === 'fin' ? 0 : (+b.UX || 0);
+    const first = zHi - w / 2, last = zLo + w / 2;
+    if (rough) {
+      const n = Math.max(0, Math.ceil((first - last) / (0.8 * w)));
+      const lista = [];
+      for (let i = 0; i <= n; i++) lista.push(n ? first - ((first - last) * i) / n : first);
+      let prev = null;
+      lista.forEach((zc, i) => {
+        const rt = rWin(zc) + ux;
+        if (!(rt < rs)) { prev = null; return; }
+        if (sidled && prev) { pts.push({ x: 2 * Math.max(rt, prev.rt), z: zc, rapid: false }); pts.push({ x: 2 * rt, z: zc, rapid: false }); }
+        else { pts.push({ x: xo, z: zc, rapid: true }); pts.push({ x: 2 * rt, z: zc, rapid: false }); }
+        if (!sidled || i === lista.length - 1) pts.push({ x: xo, z: zc, rapid: true });
+        else pts.push({ x: 2 * rt + 1, z: zc, rapid: false });
+        prev = { rt };
+      });
+      if (sidled && pts.length && !pts[pts.length - 1].rapid) pts.push({ x: xo, z: pts[pts.length - 1].z, rapid: true });
+    }
+    if (fin) {
+      const steg = Math.max(2, Math.ceil((first - last) / 0.2));
+      pts.push({ x: xo, z: first, rapid: true });
+      for (let i = 0; i <= steg; i++) { const zc = first - ((first - last) * i) / steg; const rt = rWin(zc); if (rt < rs) pts.push({ x: 2 * rt, z: zc, rapid: false }); }
+      pts.push({ x: xo, z: last, rapid: true });
+    }
+    return pts;
+  }
+
   function rpmFor(mv, H) {
     if (mv.S) return Math.min(mv.S, H.S1 || 1e9);
     const d = Math.max(Math.abs(mv.xAvg || mv.x), 1);
     return Math.min(((mv.V || 100) * 1000) / (Math.PI * d), H.S1 || 1e9);
   }
 
-  function buildPath(prog, tools) {
-    const H = prog.header;
+  // R-parametrar: ett fält kan innehålla "R5" i stället för ett tal.
+  function resolveR(b, rpar) {
+    const o = {};
+    for (const k in b) {
+      const v = b[k];
+      if (typeof v === 'string' && /^R\d+$/i.test(v)) o[k] = +((rpar || {})[v.toUpperCase()] || 0);
+      else o[k] = v;
+    }
+    return o;
+  }
+
+  function buildPath(prog, tools, opts) {
+    opts = opts || {};
+    let H = Object.assign({}, prog.header);
     const toolMap = {};
     tools.forEach(t => { toolMap[t.name] = t; });
     const moves = [];
     const warnings = [];
     const start = { x: +H.XT, z: +H.ZT };
-    let pos = { x: start.x, z: start.z };
+    let pos = { x: start.x, z: start.z };   // programmerad position
+    let act = { x: start.x, z: start.z };   // verklig (med förslitning)
     let curT = null;
     let ctx = { block: -1 };
-    const zSafe = (+H.ZA) + (+H.ZRA || 1);
+    let zSafe = (+H.ZA) + (+H.ZRA || 1);
+    const wear = () => { const t = ctx.tool && toolMap[ctx.tool]; return t ? { dx: +t.dx || 0, dz: +t.dz || 0 } : { dx: 0, dz: 0 }; };
 
     const push = (x, z, rapid, extra) => {
       if (!isFinite(x) || !isFinite(z)) return;
-      if (Math.abs(x - pos.x) < 1e-9 && Math.abs(z - pos.z) < 1e-9) return;
-      moves.push(Object.assign({ x0: pos.x, z0: pos.z, x, z, rapid }, ctx, extra || {}));
-      pos = { x, z };
+      const w = wear();
+      const ax = x + w.dx, az = z + w.dz;
+      if (Math.abs(ax - act.x) < 1e-9 && Math.abs(az - act.z) < 1e-9) { pos = { x, z }; return; }
+      moves.push(Object.assign({ x0: act.x, z0: act.z, x: ax, z: az, rapid }, ctx, extra || {}));
+      pos = { x, z }; act = { x: ax, z: az };
     };
+    const dwell = (sek) => { if (sek > 0) moves.push(Object.assign({ x0: act.x, z0: act.z, x: act.x, z: act.z, rapid: false, dwell: sek }, ctx, { label: 'Uppehåll' })); };
     const toChange = () => {
       if (pos.z < zSafe) push(pos.x, zSafe, true);
       push(start.x, start.z, true, { label: 'Verktygsväxling' });
@@ -691,21 +854,30 @@
         push(p.x, p.z, true);
       }
     };
+    const needTool = (warn, tag) => { if (!curT) { warn(`${tag}: inget verktyg valt. Lägg ett Verktyg-steg (Rak Cirkel → Verktyg) före.`); return false; } return true; };
 
-    prog.blocks.forEach((b, bi) => {
+    function doBlock(b0, bi, pc, djup, prefix) {
+      const b = resolveR(b0, opts.rpar);
       const def = CYCLES[b.cyc];
       const N = 5 * (bi + 2);
-      const tag = `N${N} ${def ? def.name : b.cyc}`;
+      const tag = `${prefix || ''}N${N} ${def ? def.name : b.cyc}`;
       const warn = (m) => warnings.push({ block: bi, msg: m });
       if (!def) return;
       if (b.cyc === 'rak') {
-        if (!curT) { warn(`${tag}: inget verktyg valt. Lägg ett Verktyg-steg (Rak Cirkel → Verktyg) före.`); return; }
+        if (!needTool(warn, tag)) return;
         ctx = Object.assign({}, ctx, { block: bi, F: +b.F, label: b.G === '0' ? 'Snabbgång' : 'Rak' });
         push(+b.X, +b.Z, b.G === '0');
         return;
       }
+      if (b.cyc === 'polar') {
+        if (!needTool(warn, tag)) return;
+        ctx = Object.assign({}, ctx, { block: b0 === b ? bi : bi, F: +b.F, label: b.G === '0' ? 'Snabbgång polär' : 'Rak polär' });
+        const a = ((+b.A || 0) * Math.PI) / 180;
+        push(+b.XP + 2 * (+b.L) * Math.sin(a), +b.ZP + (+b.L) * Math.cos(a), b.G === '0');
+        return;
+      }
       if (b.cyc === 'cirm' || b.cyc === 'cirr') {
-        if (!curT) { warn(`${tag}: inget verktyg valt. Lägg ett Verktyg-steg (Rak Cirkel → Verktyg) före.`); return; }
+        if (!needTool(warn, tag)) return;
         ctx = Object.assign({}, ctx, { block: bi, F: +b.F, label: 'Cirkel' });
         const a = { z: pos.z, r: pos.x / 2 }, e = { z: +b.Z, r: (+b.X) / 2 };
         let arc;
@@ -717,6 +889,32 @@
           if (!arc) { warn(`${tag}: radien R=${b.R} räcker inte från startpunkten till slutpunkten.`); push(+b.X, +b.Z, false); return; }
         }
         arc.pts.forEach((p) => push(2 * p.r, p.z, false));
+        return;
+      }
+      if (b.cyc === 'korfran') {
+        if (!needTool(warn, tag)) return;
+        ctx = Object.assign({}, ctx, { block: bi, label: 'Kör från' });
+        if (b.M === 'T') toChange();
+        else { if (pos.z < zSafe) push(pos.x, zSafe, true); if (b.M === 'XZ') push(Math.max(pos.x, +H.XA + 2 * (+H.XRA || 1)), zSafe, true); }
+        return;
+      }
+      if (b.cyc === 'inst') {
+        ['SC', 'XRA', 'ZRA', 'S1'].forEach((k) => { if (b[k] != null && isFinite(b[k])) H[k] = +b[k]; });
+        zSafe = (+H.ZA) + (+H.ZRA || 1);
+        return;
+      }
+      if (b.cyc === 'upprepa') {
+        const fran = Math.round(+b.FRAN / 5) - 2, till = Math.round(+b.TILL / 5) - 2, n = Math.max(0, Math.min(50, Math.round(+b.ANT || 0)));
+        if (!(fran >= 0 && till >= fran && till < bi)) { warn(`${tag}: Från N${b.FRAN} till N${b.TILL} måste vara steg som ligger före detta steg.`); return; }
+        for (let k = 0; k < n; k++) for (let j = fran; j <= till; j++) { if (pc.blocks[j].cyc !== 'upprepa') doBlock(pc.blocks[j], j, pc, djup, prefix); }
+        return;
+      }
+      if (b.cyc === 'uprog') {
+        const sub = (opts.programs || {})[b.P];
+        if (!sub) { warn(`${tag}: programmet "${b.P || ''}" finns inte.`); return; }
+        if (djup >= 3 || sub === prog) { warn(`${tag}: underprogram i för många nivåer (eller anropar sig själv).`); return; }
+        if (sub.typ === 'gkod') { warn(`${tag}: G-kodprogram kan inte anropas som underprogram i tränaren.`); return; }
+        sub.blocks.forEach((sb) => doBlock(sb, bi, sub, djup + 1, `${b.P}/`));
         return;
       }
       if (b.cyc === 'kontur') return;
@@ -734,10 +932,11 @@
         label: def.name,
       };
       if (b.cyc === 'verktyg') return;
-      const pts = def.path(b, H, t, warn, tag, prog);
+      const pts = def.path(b, H, t, warn, tag, pc);
       if (!pts.length) return;
       approach(pts[0]);
       pts.forEach(p => {
+        if (p.dwell) { dwell(p.dwell); return; }
         const extra = {};
         if (p.thread) { extra.thread = p.thread; extra.F = p.thread.P; }
         if (p.tap) { extra.tap = p.tap; extra.F = p.tap.P; }
@@ -748,9 +947,12 @@
         push(p.x, p.z, p.rapid, extra);
       });
       if (pos.z < zSafe) push(pos.x, zSafe, true);
-    });
+    }
+
+    if (prog.typ === 'gkod') gkod(prog.text || '', { push, toolMap, warnings, H, start, setCtx: (c) => { ctx = Object.assign({}, ctx, c); }, getCtx: () => ctx, getPos: () => pos, setTool: (n) => { curT = n; }, dwell });
+    else prog.blocks.forEach((b, bi) => doBlock(b, bi, prog, 0, ''));
     ctx = Object.assign({}, ctx, { label: 'Programslut' });
-    if (curT) toChange();
+    if (curT && prog.typ !== 'gkod') toChange();
 
     // tider
     let total = 0;
@@ -758,6 +960,7 @@
       const L = Math.hypot(m.z - m.z0, (m.x - m.x0) / 2);
       m.len = L;
       let rate;
+      if (m.dwell) { m.dur = m.dwell; m.t0 = total; total += m.dur; return; }
       if (m.rapid) rate = 10000;
       else {
         m.xAvg = (Math.abs(m.x) + Math.abs(m.x0)) / 2;
@@ -770,6 +973,61 @@
       total += m.dur;
     });
     return { moves, warnings, start, total };
+  }
+
+  // ---------------------------------------------------------------- G-kod (DIN/ISO, Siemens-stil)
+  // Stöd: G0 G1 G2 G3, G90/G91, X Z (diameter), I K (inkrementellt, I i radie), CR= / R, F (mm/v),
+  // S, G96 S (m/min), G97, LIMS=, T="NAMN" / T1, M3 M4 M5 M30, G4 F (uppehåll), N, ; kommentar.
+  function gkod(text, k) {
+    const lines = text.split(/\r?\n/);
+    let modal = 'G0', abs = true, F = 0.1, V = null, S = null, tool = null;
+    const warn = (li, m) => k.warnings.push({ block: li, line: li, msg: `Rad ${li + 1}: ${m}` });
+    for (let li = 0; li < lines.length; li++) {
+      let L = lines[li].replace(/;.*$/, '').trim().toUpperCase();
+      if (!L) continue;
+      L = L.replace(/^N\d+\s*/, '');
+      if (/^(M30|M2|M02)\b/.test(L)) break;
+      if (/CYCLE|POCKET|SLOT|LONGHOLE|HOLES|CONTPRON/.test(L)) { warn(li, `cykelanrop (${L.split(/[\s(]/)[0]}) finns inte i tränarens G-kod.`); continue; }
+      const tm = L.match(/T\s*=\s*"([^"]+)"/) || L.match(/\bT(\d+)\b/);
+      if (tm) {
+        let name = tm[1];
+        if (/^\d+$/.test(name)) { const t = Object.values(k.toolMap)[+name - 1]; name = t ? t.name : null; }
+        else { const t = Object.values(k.toolMap).find((x) => x.name.toUpperCase() === name); name = t ? t.name : null; }
+        if (!name) warn(li, `verktyget ${tm[0]} finns inte i verktygslistan.`);
+        else { tool = name; k.setTool(name); k.setCtx({ tool: name, block: li, label: 'T=' + name }); }
+        L = L.replace(tm[0], ' ');
+      }
+      const lm = L.match(/LIMS\s*=\s*([-\d.]+)/); if (lm) { k.H.S1 = +lm[1]; L = L.replace(lm[0], ' '); }
+      const crm = L.match(/CR\s*=\s*([-\d.]+)/); let CR = null; if (crm) { CR = +crm[1]; L = L.replace(crm[0], ' '); }
+      const words = {}; const gs = [];
+      L.replace(/([A-Z])\s*(=?\s*[-+]?\d*\.?\d+)/g, (_, a, v) => { v = +String(v).replace('=', ''); if (a === 'G') gs.push(v); else words[a] = v; return ''; });
+      let g96 = false;
+      gs.forEach((g) => {
+        if ([0, 1, 2, 3].includes(g)) modal = 'G' + g;
+        else if (g === 90) abs = true; else if (g === 91) abs = false;
+        else if (g === 96) g96 = true; else if (g === 97) g96 = false;
+        else if (g === 4) { if (words.F != null) k.dwell(+words.F); delete words.F; }
+      });
+      if (words.F != null) F = words.F;
+      if (words.S != null) { if (g96 || gs.includes(96)) { V = words.S; S = null; } else if (gs.includes(97) || V == null) { S = words.S; V = null; } else V = words.S; }
+      if (words.X == null && words.Z == null) continue;
+      if (!tool) { warn(li, 'rörelse utan verktyg. Byt in ett verktyg med T="NAMN" först.'); continue; }
+      const p = k.getPos();
+      const x = words.X != null ? (abs ? words.X : p.x + words.X) : p.x;
+      const z = words.Z != null ? (abs ? words.Z : p.z + words.Z) : p.z;
+      k.setCtx({ block: li, F, V, S, label: modal === 'G0' ? 'Snabbgång' : modal, tool });
+      if (modal === 'G0' || modal === 'G1') { k.push(x, z, modal === 'G0'); continue; }
+      const a = { z: p.z, r: p.x / 2 }, e = { z, r: x / 2 };
+      let arc;
+      if (words.I != null || words.K != null) {
+        arc = arcByCenter(a, e, { z: a.z + (words.K || 0), r: a.r + (words.I || 0) }, modal);
+        if (arc.endErr > 0.01) warn(li, `slutpunkten ligger ${arc.endErr.toFixed(3)} mm utanför cirkeln (kontrollera I och K).`);
+      } else if (CR != null || words.R != null) {
+        arc = arcByRadius(a, e, CR != null ? CR : words.R, modal);
+        if (!arc) { warn(li, 'radien räcker inte mellan punkterna.'); k.push(x, z, false); continue; }
+      } else { warn(li, `${modal} saknar I/K eller CR=.`); k.push(x, z, false); continue; }
+      arc.pts.forEach((q) => k.push(2 * q.r, q.z, false));
+    }
   }
 
   function newBlock(cyc) { return Object.assign({ cyc }, JSON.parse(JSON.stringify(DEFAULTS[cyc] || {}))); }
