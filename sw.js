@@ -1,5 +1,5 @@
 // Gör appen körbar utan nät: allt cachas vid installation, nätet först när det finns.
-const CACHE = 'svarvtranaren-v8';
+const CACHE = 'svarvtranaren-v9';
 const FILER = ['./', './index.html', './style.css', './manifest.json', './ikon-192.png', './ikon-512.png',
   './js/data.js', './js/cycles.js', './js/sim.js', './js/app.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILER))); self.skipWaiting(); });
