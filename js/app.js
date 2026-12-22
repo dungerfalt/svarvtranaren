@@ -22,6 +22,13 @@
       mach: { x: 63.701, z: 76.2, tool: 'FINSKAR_UTV', S: 200, sp: 'M5', faceZ: 70.458, inc: 0.1, zG: 'G54', z0: 0 },
     };
   }
+  // nya exempelprogram läggs till hos den som redan har sparade program (egna program rörs inte)
+  if (!DB.exempelSedda) DB.exempelSedda = ['ECCENTRIC_R200_D35', 'OVNING_1_BUSSNING'];
+  Object.keys(D.EXEMPEL).forEach((n) => {
+    if (DB.exempelSedda.includes(n)) return;
+    DB.exempelSedda.push(n);
+    if (!DB.programs[n]) DB.programs[n] = clone(D.EXEMPEL[n]);
+  });
   function save() {
     try { localStorage.setItem(LS, JSON.stringify(DB)); return true; } catch (e) {
       setAlarm('Kunde inte spara: minnet i webbläsaren är fullt (för stor ritningsbild?).');
