@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#2b2b2b">
 <title>Svarvtränaren</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <div id="stage">
@@ -24,6 +28,8 @@
         <button class="hk" data-area="tools">VERKTYG<br>NOLLP.</button>
         <button class="hk" data-area="pm">PROGRAM-<br>HANTER.</button>
         <button class="hk small" data-area="help">HJÄLP</button>
+        <button class="hk mobonly" id="mRecall">^<br>TILLBAKA</button>
+        <button class="hk mobonly" id="mMenu">MENU<br>SELECT</button>
       </div>
       <div id="screen">
         <div id="sTop">
@@ -74,5 +80,6 @@
 <script src="js/cycles.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/app.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

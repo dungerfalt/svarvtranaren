@@ -187,3 +187,87 @@ button { font-family: inherit; cursor: pointer; }
 #rtImg.full { max-width: none; max-height: none; }
 #rtEmpty { padding: 30px; color: #555; }
 @media (max-width: 900px) { #ritning { left: 6px; right: 6px; width: auto; } }
+
+/* ================= mobil ================= */
+.mobonly { display: none; }
+body.mob #panel, body.mobl #panel { height: auto; border-radius: 0; }
+body.mob #mid, body.mobl #mid { display: contents; }
+body.mob #rkeys, body.mobl #rkeys { display: none; }
+body.mob .mobonly, body.mobl .mobonly { display: block; }
+body.mob #bkeys .nav, body.mob #bkeys .menu, body.mobl #bkeys .nav, body.mobl #bkeys .menu { display: none; }
+
+/* skärmen i "VGA"-storlek, som maskinens */
+body.mob #screen, body.mobl #screen { width: 660px; height: 506px; padding: 8px; font-size: 12px; box-shadow: inset 0 0 0 2px #555, 0 0 0 3px #8b8677; margin: 0 auto; }
+body.mob #sTop, body.mobl #sTop { height: 26px; }
+body.mob #sArea, body.mobl #sArea { width: 100px; font-size: 16px; }
+body.mob #sProg, body.mobl #sProg { font-size: 15px; }
+body.mob #sTitle, body.mobl #sTitle { gap: 8px; padding-left: 6px; font-size: 11px; }
+body.mob #sSub, body.mobl #sSub { height: 19px; font-size: 11px; }
+body.mob #sRight, body.mobl #sRight { width: 92px; }
+body.mob #sInfo, body.mobl #sInfo { height: 19px; font-size: 10.5px; padding: 2px 5px; }
+body.mob #sBottom, body.mobl #sBottom { height: 40px; }
+body.mob .sk, body.mobl .sk { font-size: 10.5px; padding: 0 1px; }
+body.mob .plist td, body.mobl .plist td { padding: 2px 4px; height: 26px; font-size: 12px; }
+body.mob .plist td.nm, body.mobl .plist td.nm { width: 120px; }
+body.mob .plist td.n, body.mobl .plist td.n { width: 36px; }
+body.mob .plist td.sym, body.mobl .plist td.sym { width: 46px; }
+body.mob .plist td.tx, body.mobl .plist td.tx { max-width: 260px; }
+body.mob .fpanel, body.mobl .fpanel { width: 214px; }
+body.mob .fhead, body.mobl .fhead { padding: 2px 5px; }
+body.mob .frow, body.mobl .frow { min-height: 20px; padding: 0 3px; }
+body.mob .frow .fl, body.mobl .frow .fl { width: 72px; }
+body.mob .frow .fu, body.mobl .frow .fu { width: 44px; font-size: 10.5px; }
+body.mob .frow input, body.mob .frow .tog, body.mob .frow .tool,
+body.mobl .frow input, body.mobl .frow .tog, body.mobl .frow .tool { height: 18px; font-size: 12px; line-height: 16px; }
+body.mob .fstrip, body.mobl .fstrip { width: 24px; }
+body.mob .fstrip div, body.mobl .fstrip div { width: 20px; height: 18px; }
+body.mob .simstat, body.mobl .simstat { height: 34px; font-size: 10.5px; padding: 2px 5px; }
+body.mob .simmsg, body.mobl .simmsg { height: 17px; font-size: 10.5px; padding: 1px 5px; }
+body.mob .mach, body.mobl .mach { grid-template-rows: 150px 1fr; }
+body.mob .mpos .ax, body.mobl .mpos .ax { font-size: 22px; padding: 3px 8px; }
+body.mob .mpos .ax span, body.mobl .mpos .ax span { padding-right: 20px; }
+body.mob .mtfs, body.mobl .mtfs { font-size: 12px; }
+body.mob .mtfs .r, body.mobl .mtfs .r { padding: 3px 6px; }
+body.mob .mtfs .r > b, body.mobl .mtfs .r > b { font-size: 17px; }
+body.mob .zf, body.mobl .zf { padding: 8px; font-size: 13px; }
+body.mob .zf .row, body.mobl .zf .row { margin-bottom: 7px; }
+body.mob .zf .row span:first-child, body.mobl .zf .row span:first-child { width: 66px; }
+body.mob .tlist table, body.mobl .tlist table { font-size: 11px; }
+body.mob .tlist input.name, body.mobl .tlist input.name { width: 130px; }
+body.mob .tlist input.num, body.mobl .tlist input.num { width: 60px; }
+body.mob .dlg, body.mobl .dlg { width: 400px; }
+body.mob .help, body.mobl .help { font-size: 13px; }
+
+/* stående: panelen i en kolumn */
+body.mob #panel { width: 676px; display: flex; flex-direction: column; padding: 0 0 10px; }
+body.mob #brand { height: 40px; order: 0; padding: 0 12px; }
+body.mob .b-left { font-size: 20px; }
+body.mob .b-3d { margin-left: 30px; font-size: 14px; padding: 4px 5px; }
+body.mob .b-name { font-size: 18px; }
+body.mob .b-name i { font-size: 15px; }
+body.mob .b-card { display: none; }
+body.mob #screen { order: 1; }
+body.mob #bkeys { order: 2; padding: 10px 16px 0; gap: 4px; }
+body.mob #bkeys .pk { flex: 1; width: auto; height: 46px; }
+body.mob #lkeys { order: 3; width: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 16px 16px 0; }
+body.mob .hk, body.mob .hk.small { height: 54px; font-size: 12px; }
+body.mob #jog { order: 4; position: static; height: auto; flex-wrap: wrap; gap: 10px; margin: 14px 16px 0; padding: 10px; justify-content: center; }
+body.mob .jg-title { display: none; }
+body.mob #jog button { height: 50px; min-width: 56px; }
+
+/* liggande: skärmen till vänster, knapparna till höger */
+body.mobl #panel { width: 900px; display: grid; grid-template-columns: 676px 224px; grid-template-rows: auto auto 1fr; padding: 8px 0; }
+body.mobl #brand { display: none; }
+body.mobl #screen { grid-column: 1; grid-row: 1; }
+body.mobl #bkeys { grid-column: 1; grid-row: 2; padding: 8px 16px 0; gap: 4px; }
+body.mobl #bkeys .pk { flex: 1; width: auto; height: 40px; }
+body.mobl #lkeys { grid-column: 2; grid-row: 1; width: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px; align-content: start; }
+body.mobl .hk, body.mobl .hk.small { height: 50px; font-size: 11px; }
+body.mobl #jog { grid-column: 2; grid-row: 1; align-self: end; position: static; height: auto; flex-wrap: wrap; gap: 6px; margin: 8px 10px 0; padding: 6px; }
+body.mobl .jg-title { display: none; }
+body.mobl #jog button { height: 40px; min-width: 44px; font-size: 13px; }
+body.mob .frow .fl, body.mobl .frow .fl { width: 80px; }
+body.mob .fpanel, body.mobl .fpanel { width: 226px; }
+body.mobl #panel { grid-template-columns: 676px 250px; width: 926px; }
+body.mobl #jog button { min-width: 40px; padding: 0 4px; font-size: 12px; }
+body.mobl .jg-inc span { display: none; }

@@ -73,7 +73,9 @@
     `<button class="pk nav" title="Fler">&gt;</button><button class="pk menu" id="kMenu">MENU<br>SELECT</button>`;
   $('#kRecall').addEventListener('click', recall);
   $('#kMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
-  document.querySelectorAll('#lkeys .hk').forEach((b) => b.addEventListener('click', () => {
+  $('#mRecall').addEventListener('click', recall);
+  $('#mMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
+  document.querySelectorAll('#lkeys .hk[data-area]').forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.area;
     if (a === 'ritning') return toggleRitning();
     goArea(a);
@@ -81,7 +83,7 @@
 
   function goArea(a) {
     stopSim();
-    S.menuSelect = false; S.menu = null; S.dialog = null; S.confirmDel = false;
+    S.menuSelect = false; S.menu = null; S.dialog = null; S.confirmDel = false; S.pmSub = null;
     setAlarm('');
     if (a === 'program') { S.area = 'program'; S.view = 'list'; S.form = null; }
     else if (a === 'machine') { S.area = 'machine'; S.mview = 'manual'; }
@@ -95,6 +97,7 @@
   function recall() {
     if (S.menuSelect) { S.menuSelect = false; return render(); }
     if (S.dialog) { S.dialog = null; return render(); }
+    if (S.pmSub) { S.pmSub = null; return render(); }
     if (S.area === 'program') {
       if (S.view === 'toolpick') { S.view = 'form'; return render(); }
       if (S.view === 'form') return formCancel();
@@ -207,7 +210,7 @@
     rows.push(`<tr data-i="${p.blocks.length + 1}" class="${S.sel === p.blocks.length + 1 ? 'sel' : ''}"><td class="ic"><b style="font-size:10px">END</b></td><td class="n"></td><td class="nm">Programslut</td><td class="sym"></td><td class="tx">N=1</td></tr>`);
     $('#sMain').innerHTML = `<div class="plist"><table>${rows.join('')}</table></div>`;
     $('#sMain').querySelectorAll('tr').forEach((tr) => {
-      tr.addEventListener('click', () => { S.sel = +tr.dataset.i; renderList(); listInfo(); });
+      tr.addEventListener('click', () => { const i = +tr.dataset.i; if (i === S.sel && i > 0 && i <= prog().blocks.length && matchMedia('(pointer: coarse)').matches) { openForm(); return; } S.sel = i; renderList(); listInfo(); });
       tr.addEventListener('dblclick', () => { S.sel = +tr.dataset.i; openForm(); });
     });
     const cur = $('#sMain').querySelector('tr.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
@@ -405,7 +408,7 @@
     const rows = DB.tools.map((t, i) => `<tr data-i="${i}" class="${i === S.toolSel ? 'sel' : ''}"><td class="ty">${TYPICON[t.typ] || ''}</td><td>${esc(t.name)}</td><td>1</td><td>${f3(t.lx)}</td><td>${f3(t.lz)}</td><td>${t.typ === 'borr' || t.typ === 'tapp' ? 'Ø' + f3(t.diam) : f3(t.r)}</td><td>${esc(TYP[t.typ] || t.typ)}</td></tr>`).join('');
     $('#sMain').innerHTML = `<div class="tlist"><table><tr><th>Typ</th><th>Verktygsnamn</th><th>DP</th><th>Längd X</th><th>Längd Z</th><th>Radie/Ø</th><th>Sort</th></tr>${rows}</table></div>`;
     $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => {
-      tr.addEventListener('click', () => { S.toolSel = +tr.dataset.i; renderToolPick(); });
+      tr.addEventListener('click', () => { const i = +tr.dataset.i; if (i === S.toolSel && matchMedia('(pointer: coarse)').matches) { pickTool(); return; } S.toolSel = i; renderToolPick(); });
       tr.addEventListener('dblclick', () => { S.toolSel = +tr.dataset.i; pickTool(); });
     });
     $('#sInfo').textContent = 'Välj verktyg och tryck "Till program". Verktygslistan ändras under VERKTYG NOLLP.';
@@ -708,14 +711,14 @@
     }
     const rows = names.map((n, i) => {
       const p = DB.programs[n];
-      return `<tr data-i="${i}" class="${i === S.pmSel ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="nm" style="width:300px">${esc(n)}${n === DB.current ? '  ◂' : ''}</td><td>${p.blocks.length} steg</td><td>${p.header.amne === 'ror' ? 'Rör' : 'Cylinder'} Ø${p.header.XA}${p.header.ritning ? '  📄 ritning' : ''}</td></tr>`;
+      return `<tr data-i="${i}" class="${i === S.pmSel ? 'sel' : ''}"><td class="ic">${icon(null)}</td><td class="nm" style="width:46%">${esc(n)}${n === DB.current ? ' ◂' : ''}${p.header.ritning ? ' 📄' : ''}</td><td>MPF</td><td>${p.blocks.length + 2} rader</td><td>${esc(p.datum || '2026-12-22')}</td></tr>`;
     }).join('');
-    $('#sMain').innerHTML = `<div class="plist"><table>${rows}</table></div>`;
-    $('#sMain').querySelectorAll('tr').forEach((tr) => {
+    $('#sMain').innerHTML = `<div class="plist"><table><tr style="background:#c4d1df;cursor:default"><td class="ic"></td><td>Namn</td><td>Typ</td><td>Längd</td><td>Datum</td></tr>${rows}</table></div>`;
+    $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => {
       tr.addEventListener('click', () => { S.pmSel = +tr.dataset.i; S.confirmDel = false; renderPM(); });
       tr.addEventListener('dblclick', () => { S.pmSel = +tr.dataset.i; pmOpen(); });
     });
-    $('#sInfo').textContent = S.msg || 'Programhanteraren. Dubbelklicka eller tryck Öppna för att arbeta i ett program.';
+    $('#sInfo').textContent = S.msg || (S.pmSub === 'nytt' ? 'Välj programtyp. ShopTurn-program = arbetsstegsprogram som på maskinen.' : 'Programhanteraren. Nytt = skapa program. Dubbelklicka eller Öppna för att arbeta i ett program.');
     S.msg = '';
   }
   const pmName = () => Object.keys(DB.programs)[S.pmSel];
@@ -729,8 +732,13 @@
   }
   function pmKeys() {
     if (S.dialog) return [[], [null, null, null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.dialog = null; render(); } }, { t: 'OK', a: dialogOk }]];
+    if (S.pmSub === 'nytt') return [[], [
+      { t: 'ShopTurn\nprogram', a: () => { S.pmSub = null; S.dialog = { title: 'Nytt ShopTurn-program', text: 'Ange namn på det nya programmet:', value: '', ok: (n) => { DB.programs[n] = { header: D.header(), blocks: [], datum: new Date().toISOString().slice(0, 10) }; DB.current = n; S.sel = 0; S.area = 'program'; S.view = 'list'; openForm(); setMsg('Fyll i programhuvudet: ämne, mått och återdrag. Tryck sedan Anta.'); } }; render(); } },
+      { t: 'G-kod\nprogram', a: notYet('G-kodprogram (DIN/ISO)') },
+      null, null, null, null,
+      { t: 'Avbrott', cls: 'red', a: () => { S.pmSub = null; render(); } }]];
     return [[], [
-      { t: 'Nytt', a: () => { S.dialog = { title: 'Nytt ShopTurn-program', text: 'Programmet börjar med ett programhuvud där du anger ämnet (cylinder eller rör).', value: 'NYTT_PROGRAM', ok: (n) => { DB.programs[n] = { header: D.header(), blocks: [] }; DB.current = n; S.sel = 0; S.area = 'program'; S.view = 'list'; openForm(); } }; render(); } },
+      { t: 'Nytt', a: () => { S.pmSub = 'nytt'; S.confirmDel = false; render(); } },
       { t: 'Öppna', a: pmOpen },
       { t: 'Kopiera', a: () => { const n = pmName(); if (!n) return; S.dialog = { title: 'Kopiera program', value: n + '_KOPIA', ok: (nn) => { DB.programs[nn] = clone(DB.programs[n]); S.pmSel = Object.keys(DB.programs).indexOf(nn); } }; render(); } },
       { t: 'Byt\nnamn', a: () => { const n = pmName(); if (!n) return; S.dialog = { title: 'Byt namn', value: n, ok: (nn) => { const p = DB.programs[n]; delete DB.programs[n]; DB.programs[nn] = p; if (DB.current === n) DB.current = nn; S.pmSel = Object.keys(DB.programs).indexOf(nn); } }; render(); } },
@@ -880,10 +888,21 @@
   function fit() {
     const p = $('#panel');
     const W = window.innerWidth, H = window.innerHeight;
-    const s = Math.min(W / 1120, H / 930);
+    const mob = W < 760 || H < 560;
+    const land = mob && W > H;
+    const was = document.body.className;
+    document.body.classList.toggle('mob', mob && !land);
+    document.body.classList.toggle('mobl', land);
+    const pw = p.offsetWidth, ph = p.offsetHeight;
+    const s = Math.min(W / pw, H / ph);
     p.style.transform = `scale(${s})`;
-    p.style.left = Math.max(0, (W - 1120 * s) / 2) + 'px';
-    p.style.top = Math.max(0, (H - 930 * s) / 2) + 'px';
+    p.style.left = Math.max(0, (W - pw * s) / 2) + 'px';
+    p.style.top = Math.max(0, (H - ph * s) / 2) + 'px';
+    if (was !== document.body.className) {
+      // skärmens storlek ändrades: rita om (simuleringen byggs om i rätt storlek)
+      if (S.view === 'sim') { stopSim(); $('#sMain').innerHTML = ''; }
+      render();
+    }
   }
   window.addEventListener('resize', () => { fit(); if (S.view === 'form') drawFormGfx(); });
   fit();

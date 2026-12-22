@@ -1,0 +1,54 @@
+// Provkör appen i osynlig Edge via DevTools-protokollet och tar skärmdumpar.
+// node test/browser.mjs <utkatalog>
+import { spawn } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const out = resolve(process.argv[2] || 'test/out');
+mkdirSync(out, { recursive: true });
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const port = 9337;
+const url = 'file:///' + resolve('index.html').replace(/\\/g, '/');
+const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${out}/profil`, '--window-size=1400,1100', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let ws, id = 0; const pend = new Map(); const logs = [];
+async function connect() {
+  for (let i = 0; i < 50; i++) {
+    try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = l.find((x) => x.type === 'page'); if (p) return p.webSocketDebuggerUrl; } catch (e) {}
+    await sleep(200);
+  }
+  throw new Error('Edge svarar inte');
+}
+const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${out}/${name}.png`, Buffer.from(r.data, 'base64')); console.log('bild', name); };
+
+try {
+  ws = new WebSocket(await connect());
+  await new Promise((r) => ws.addEventListener('open', r));
+  ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { const p = pend.get(d.id); pend.delete(d.id); d.error ? p.rej(new Error(d.error.message)) : p.res(d.result); } else if (d.method === 'Runtime.exceptionThrown') logs.push('UNDANTAG ' + d.params.exceptionDetails.exception?.description); else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') logs.push('KONSOL ' + d.params.args.map((a) => a.value).join(' ')); });
+  await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1100, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url }); await sleep(1200);
+  await ev(`localStorage.clear(); location.reload(); 1`); await sleep(1200);
+
+  const mob = async (w, h, tag) => {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2.6, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await ev(`dispatchEvent(new Event('resize')); __ST.goArea('program'); 1`); await sleep(400); await shot(tag + '-1-lista');
+    await ev(`__ST.S.sel=2; __ST.render(); document.querySelector('.plist tr.sel').click(); 1`); await sleep(400); await shot(tag + '-2-form');
+    await ev(`__ST.press('r',6); __ST.press('b',6); 1`); await sleep(500);
+    await ev(`(()=>{const s=__ST.getSim(); s.step(40); s.draw(); s.emit(); return 1})()`); await sleep(200); await shot(tag + '-3-sim');
+    await ev(`__ST.press('r',7); __ST.goArea('machine'); __ST.press('b',2); 1`); await sleep(400); await shot(tag + '-4-maskin');
+    await ev(`__ST.goArea('pm'); __ST.press('r',0); 1`); await sleep(300); await shot(tag + '-5-pm-nytt');
+    await ev(`__ST.press('r',0); 1`); await sleep(300);
+    await ev(`document.querySelector('#dlgIn').value='MIN_BUSSNING'; __ST.press('r',7); 1`); await sleep(400); await shot(tag + '-6-nytt-huvud');
+    console.log(tag, 'program nu', await ev(`__ST.DB.current + ' vy ' + __ST.S.view + ' ' + document.body.className`));
+    await ev(`__ST.press('r',7); delete __ST.DB.programs.MIN_BUSSNING; __ST.DB.current='ECCENTRIC_R200_D35'; __ST.save(); 1`);
+  };
+  await mob(412, 915, 'stående');
+  await mob(915, 412, 'liggande');
+  console.log('FEL:', logs.length ? logs.join('\n') : 'inga');
+} catch (e) { console.error('PROVET FÖLL', e); console.log(logs.join('\n')); process.exitCode = 1; }
+finally { try { ws && ws.close(); } catch (e) {} proc.kill(); }
