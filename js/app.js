@@ -45,12 +45,46 @@
   // ------------------------------------------------------------ softkeys
   const bottomEl = $('#sBottom'), rightEl = $('#sRight');
   let BK = [], RK = [];
-  function keys(bottom, right) {
+  // små ikoner på softkeys, som på maskinen
+  const SV = (w, h, inner) => `<svg class="ski" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${inner}</svg>`;
+  const SKI = {
+    'Rak\nCirkel': SV(16, 18, '<path d="M2 16L9 2" stroke="#d11" stroke-width="2.4"/><rect x="9" y="9" width="5" height="7" fill="#1d4fb0"/>'),
+    'Borra': SV(18, 14, '<rect x="1" y="4" width="10" height="6" fill="#1d6fd0"/><path d="M11 4l5 3-5 3z" fill="#1d6fd0"/><rect x="1" y="2" width="5" height="10" fill="#e33"/>'),
+    'Svarva': SV(16, 18, '<rect x="1" y="9" width="14" height="8" fill="#2a74d8"/><path d="M5 1h4v8H5z" fill="#d22"/>'),
+    'Kontur\nsvarvn': SV(16, 18, '<rect x="1" y="9" width="14" height="8" fill="#2a74d8"/><path d="M8 1h3v8H8z" fill="#d22"/>'),
+    'Diver-\nse': SV(16, 18, '<rect x="1" y="1" width="6" height="4" fill="#e33"/><rect x="1" y="7" width="6" height="4" fill="#2a74d8"/><rect x="1" y="13" width="6" height="4" fill="#8a3ad8"/><rect x="9" y="1" width="6" height="4" fill="#2a9a3a"/><rect x="9" y="7" width="6" height="4" fill="#e9a320"/><rect x="9" y="13" width="6" height="4" fill="#2a74d8"/>'),
+    'Simula\ntion': SV(16, 18, '<path d="M1 16h14V9H8V5H1z" fill="#2a74d8"/><path d="M5 1v8M1 5h8" stroke="#e22" stroke-width="2"/>'),
+    'Bear-\nbeta': SV(18, 18, '<rect x="1" y="1" width="16" height="16" fill="#fff" stroke="#333"/><text x="3" y="8" font-size="6" font-family="Arial" font-weight="bold">NC</text><path d="M3 11h12M3 14h12" stroke="#2a74d8" stroke-width="1.5"/>'),
+    'T,S,M': SV(18, 16, '<rect x="1" y="5" width="9" height="9" fill="#2a74d8"/><path d="M10 9h6M13 6v6" stroke="#333" stroke-width="1.6"/>'),
+    '0-pkt\noperat': SV(14, 18, '<rect x="4" y="1" width="6" height="12" fill="#d22"/><path d="M4 13l3 4 3-4z" fill="#333"/>'),
+    'Mät\nverkt.': SV(16, 18, '<rect x="2" y="1" width="5" height="12" fill="#d22"/><path d="M10 4v12M8 4h4M8 16h4" stroke="#333"/>'),
+    'Posi-\ntion': SV(16, 18, '<path d="M3 15L13 3" stroke="#d22" stroke-width="3"/><circle cx="13" cy="3" r="2" fill="#333"/>'),
+    'Skrubb': SV(18, 16, '<rect x="1" y="8" width="16" height="7" fill="#2a74d8"/><rect x="4" y="2" width="10" height="5" fill="#2a74d8" opacity=".6"/>'),
+    'Verkt.\nlista': SV(16, 18, '<rect x="1" y="1" width="14" height="16" fill="#fff" stroke="#333"/><path d="M3 5h10M3 9h10M3 13h10" stroke="#2a74d8"/>'),
+    'Verkt.\nförsl.': SV(16, 18, '<path d="M3 2l10 14" stroke="#555" stroke-width="3"/><rect x="2" y="1" width="5" height="5" fill="#d22"/>'),
+    'Mag-\nsin': SV(18, 18, '<rect x="1" y="2" width="16" height="4" fill="#c33"/><rect x="1" y="8" width="16" height="4" fill="#d55"/><rect x="1" y="14" width="16" height="3" fill="#2a74d8"/>'),
+    '0-pkt\nförfl.': SV(16, 16, '<path d="M8 1v14M1 8h14" stroke="#333" stroke-width="2"/><circle cx="8" cy="8" r="3" fill="#333"/>'),
+    'R-para\nmeter': SV(14, 16, '<rect x="1" y="1" width="12" height="14" fill="#fff" stroke="#333"/><text x="3.5" y="12" font-size="10" font-family="Arial" font-weight="bold">R</text>'),
+    'Avbrott': SV(16, 14, '<path d="M2 1l12 12M14 1L2 13" stroke="#e01010" stroke-width="2.6"/>'),
+    'Anta': SV(18, 14, '<path d="M2 7l5 5L16 2" stroke="#18a028" stroke-width="2.6" fill="none"/>'),
+    'Start': SV(22, 22, '<rect x="0" y="0" width="22" height="22" fill="#2fbf3f"/><path d="M11 3l8 8-8 8-8-8z" fill="none" stroke="#063" stroke-width="2"/><path d="M11 7v8" stroke="#063" stroke-width="2"/>'),
+    'Stopp': SV(22, 22, '<rect x="2" y="2" width="18" height="18" fill="#111"/>'),
+    'Återställ': SV(20, 18, '<rect x="1" y="1" width="18" height="16" fill="#ddd" stroke="#333"/><path d="M5 9a5 5 0 1 0 2-4" fill="none" stroke="#333" stroke-width="1.6"/><path d="M6 2v4h4" fill="none" stroke="#333" stroke-width="1.6"/>'),
+    'Sidovy': SV(30, 14, '<rect x="1" y="2" width="28" height="10" fill="#57b6e0" stroke="#124"/>'),
+    'Halv-\nsnitt': SV(30, 14, '<rect x="1" y="2" width="28" height="10" fill="#fff" stroke="#124"/><rect x="1" y="2" width="28" height="5" fill="#57b6e0"/>'),
+    'Frontvy': SV(18, 18, '<circle cx="9" cy="9" r="7.5" fill="#fff" stroke="#124"/>'),
+  };
+  function keys(bottom, right, opt) {
     BK = (bottom || []).concat(Array(8).fill(null)).slice(0, 8);
     RK = (right || []).concat(Array(8).fill(null)).slice(0, 8);
+    const subRight = opt && opt.subRight;
     const mk = (k, i, side) => {
       if (!k || !k.t) return `<button class="sk empty" data-side="${side}" data-i="${i}"></button>`;
-      return `<button class="sk ${k.cls || ''} ${k.on ? 'on' : ''}" data-side="${side}" data-i="${i}">${esc(k.t)}</button>`;
+      const ic = SKI[k.ic || k.t];
+      const lbl = `<span class="skt">${esc(k.t)}</span>`;
+      const inner = ic ? (side === 'b' ? `<span class="skrow">${ic}${lbl}</span>` : `<span class="skcol">${ic}${lbl}</span>`) : lbl;
+      const sub = side === 'r' && (k.sub || (subRight && k.sub !== false)) ? '<span class="sksub">▶</span>' : '';
+      return `<button class="sk ${k.cls || ''} ${k.on ? 'on' : ''}" data-side="${side}" data-i="${i}">${inner}${sub}</button>`;
     };
     bottomEl.innerHTML = BK.map((k, i) => mk(k, i, 'b')).join('');
     rightEl.innerHTML = RK.map((k, i) => mk(k, i, 'r')).join('');
@@ -83,7 +117,7 @@
 
   function goArea(a) {
     stopSim();
-    S.menuSelect = false; S.menu = null; S.dialog = null; S.confirmDel = false; S.pmSub = null;
+    S.menuSelect = false; S.menu = null; S.dialog = null; S.confirmDel = false; S.pmSub = null; S.tSub = null;
     setAlarm('');
     if (a === 'program') { S.area = 'program'; S.view = 'list'; S.form = null; }
     else if (a === 'machine') { S.area = 'machine'; S.mview = 'manual'; }
@@ -98,6 +132,7 @@
     if (S.menuSelect) { S.menuSelect = false; return render(); }
     if (S.dialog) { S.dialog = null; return render(); }
     if (S.pmSub) { S.pmSub = null; return render(); }
+    if (S.tSub) { S.tSub = null; return render(); }
     if (S.area === 'program') {
       if (S.view === 'toolpick') { S.view = 'form'; return render(); }
       if (S.view === 'form') return formCancel();
@@ -269,12 +304,12 @@
       const cur = fd.k === S.fieldK ? 'cur' : '';
       const v = b[fd.k];
       let ctl = '', unit = fd.unit || '';
-      if (fd.type === 'num') ctl = `<input inputmode="decimal" data-k="${fd.k}" value="${esc(v == null ? '' : String(v))}">`;
+      if (fd.type === 'num') ctl = `<input inputmode="decimal" data-k="${fd.k}" value="${esc(fmtField(fd, v))}">`;
       else if (fd.type === 'tool') { ctl = `<span class="tool" data-k="T">${esc(v || '— välj —')}</span>`; unit = 'D1'; }
       else if (fd.type === 'toggle') { const o = fd.opts.find((x) => x[0] === v) || fd.opts[0]; ctl = `<span class="tog" data-k="${fd.k}">${esc(o[1])}</span>`; }
       else if (fd.type === 'vs') { ctl = `<input inputmode="decimal" data-k="V" value="${esc(v == null ? '' : String(v))}">`; unit = `<span class="click" data-vs="1">${b.vs === 'S' ? 'varv/min' : 'm/min'}</span>`; }
       else if (fd.type === 'image') ctl = `${v ? `<img src="${v}" alt="">` : ''}<button data-img="1">${v ? 'Byt' : 'Välj bild'}</button>${v ? '<button data-imgdel="1">Ta bort</button>' : ''}`;
-      const lbl = fd.type === 'vs' ? (b.vs === 'S' ? 'S' : 'V') : (fd.label || '');
+      const lbl = fd.type === 'vs' ? (b.vs === 'S' ? 'S' : 'V') : (fd.type === 'toggle' && fd.label && fd.label.length > 3 ? fd.label + ':' : (fd.label || ''));
       return `<div class="frow ${cur} ${fd.type === 'image' ? 'img' : ''}" data-row="${fd.k}"><span class="fl">${esc(lbl)}</span><span class="fv">${ctl}</span><span class="fu ${fd.type === 'vs' ? 'click' : ''}">${fd.type === 'vs' ? unit : esc(unit)}</span></div>`;
     }).join('');
 
@@ -295,6 +330,7 @@
     main.querySelectorAll('input[data-k]').forEach((inp) => {
       inp.addEventListener('focus', () => { S.fieldK = inp.dataset.k; markField(); inp.select(); });
       inp.addEventListener('input', () => { b[inp.dataset.k] = parseNum(inp.value); drawFormGfx(); });
+      inp.addEventListener('blur', () => { const fd = fields.find((x) => x.k === inp.dataset.k); if (fd && fd.type === 'num') inp.value = fmtField(fd, b[inp.dataset.k]); });
       inp.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -305,6 +341,11 @@
     });
     markField();
     requestAnimationFrame(drawFormGfx);
+  }
+  function fmtField(fd, v) {
+    if (v == null || v === '' || isNaN(v)) return '';
+    if (fd.unit === 'varv/min' || fd.unit === 'st') return String(v);
+    return Number(v).toFixed(3);
   }
   function markField() {
     const F = S.form; if (!F) return;
@@ -368,7 +409,7 @@
     c.strokeStyle = '#59677a'; c.lineWidth = 1;
     c.strokeRect(X(H.ZA - H.ZI), Y(H.XA / 2), H.ZI * sc, (H.XA / 2 - rIn) * sc);
     // chuck
-    c.fillStyle = '#2c3aa8';
+    c.fillStyle = '#1f2c86';
     c.fillRect(X(H.ZB - 25), Y(H.XA / 2 + 12), 25 * sc, 12 * sc);
     c.restore();
     // axlar
@@ -459,7 +500,7 @@
     }
     if (S.view === 'sim' && !S.simSub) {
       // uppdatera start/stopp-knappens utseende
-      const k = RK[0]; if (k) { const want = st.running ? '■\nStopp' : '◇\nStart'; if (k.t !== want) render(); }
+      const k = RK[0]; if (k) { const want = st.running ? 'Stopp' : 'Start'; if (k.t !== want) render(); }
     }
   }
   function setupPan(cv) {
@@ -487,8 +528,8 @@
     ];
     const st = sim.status();
     return [
-      { t: st.running ? '■\nStopp' : '◇\nStart', cls: st.running ? 'stop' : 'go', a: () => { if (sim.done || sim.alarm) { sim.reset(); setAlarm(''); } sim.toggle(); render(); } },
-      { t: '↺\nÅterställ', a: () => { sim.reset(); setAlarm(''); render(); } },
+      { t: st.running ? 'Stopp' : 'Start', cls: 'simk', a: () => { if (sim.done || sim.alarm) { sim.reset(); setAlarm(''); } sim.toggle(); render(); } },
+      { t: 'Återställ', a: () => { sim.reset(); setAlarm(''); render(); } },
       null,
       { t: 'Sidovy', on: sim.view === 'side', a: () => { sim.view = 'side'; sim.draw(); render(); } },
       { t: 'Halv-\nsnitt', on: sim.view === 'half', a: () => { sim.view = 'half'; sim.draw(); render(); } },
@@ -535,7 +576,7 @@
   }
   function zeroPanel() {
     const M = mach(); const cs = contactState();
-    return `<div class="mhead"><span>Kant</span><span>Operatkant</span></div><div class="body"><canvas id="zCv"></canvas>
+    return `<div class="mhead kant"><span>Kant</span><span>Operatkant</span></div><div class="body"><canvas id="zCv"></canvas>
       <div class="zf"><div class="row"><span>0-pkt.ff</span><span class="tag" id="zG">${gNum(M.zG)}</span><span>${esc(M.zG)}</span></div>
       <div class="row"><span>Z0</span><input id="zZ0" inputmode="decimal" value="${f3(M.z0 || 0)}"><span>ABS</span></div>
       <div class="row" style="margin-top:20px"><span>0-pkt.ff</span><span>${esc(M.zG)}</span></div>
@@ -559,7 +600,7 @@
     const c = cv.getContext('2d'), W = cv.width, H = cv.height, M = mach();
     c.fillStyle = '#dde6ef'; c.fillRect(0, 0, W, H);
     const faceX = W * 0.55, cy = H * 0.62, rpx = H * 0.32;
-    c.fillStyle = '#2c3aa8'; c.fillRect(faceX - 190, cy - rpx - 26, 60, 26); c.fillRect(faceX - 190, cy + rpx, 60, 26);
+    c.fillStyle = '#1f2c86'; c.fillRect(faceX - 190, cy - rpx - 26, 60, 26); c.fillRect(faceX - 190, cy + rpx, 60, 26);
     c.fillStyle = '#fff'; c.strokeStyle = '#333'; c.fillRect(faceX - 160, cy - rpx, 160, 2 * rpx); c.strokeRect(faceX - 160, cy - rpx, 160, 2 * rpx);
     c.setLineDash([10, 3, 2, 3]); c.beginPath(); c.moveTo(10, cy); c.lineTo(W - 10, cy); c.stroke(); c.setLineDash([]);
     // verktyg: avståndet förstoras nära ytan
@@ -599,8 +640,8 @@
       { t: 'Mät\nverkt.', a: notYet('Mät verktyg') }, null,
       { t: 'Posi-\ntion', a: notYet('Positionering') }, { t: 'Skrubb', a: notYet('Skrubbning') }, null];
     let r = [null, { t: 'Nollpkt.\nförflyttn.', a: () => { goArea('tools'); S.tview = 'offsets'; render(); } }];
-    if (S.mview === 'zero') r = r.concat([null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.mview = 'manual'; render(); } }, { t: 'Sätt\n0-pkt.ff', a: setZero }]);
-    if (S.mview === 'tsm') r = r.concat([null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.mview = 'manual'; render(); } },
+    if (S.mview === 'zero') r = r.concat([null, null, null, null, { t: 'Avbrott', a: () => { S.mview = 'manual'; render(); } }, { t: 'Sätt\n0-pkt.ff', a: setZero }]);
+    if (S.mview === 'tsm') r = r.concat([null, null, null, null, { t: 'Avbrott', a: () => { S.mview = 'manual'; render(); } },
       { t: 'Cykel\nstart', cls: 'go', a: () => { const M = mach(); Object.assign(M, { tool: tsmPending.tool, S: tsmPending.S, sp: tsmPending.sp }); tsmPending = null; save(); S.mview = 'manual'; setMsg(`T=${M.tool} inväxlat, S${M.S} ${M.sp}.`); render(); } }]);
     return [b, r];
   }
@@ -651,50 +692,96 @@
       $('#sInfo').textContent = 'Nollpunktsförflyttningar G54–G57.';
       return;
     }
-    const typSel = (t) => `<select data-f="typ">${Object.keys(TYP).map((k) => `<option value="${k}" ${t.typ === k ? 'selected' : ''}>${TYP[k]}</option>`).join('')}</select>`;
-    const n = (t, k) => `<input class="num" data-f="${k}" value="${t[k] == null ? '' : f3(t[k])}">`;
+    const n = (t, k, d = 3) => `<input class="num" data-f="${k}" value="${t[k] == null ? '' : Number(t[k]).toFixed(d)}">`;
     const rows = DB.tools.map((t, i) => {
-      const extra = t.typ === 'borr' ? `Ø ${n(t, 'diam')}` : t.typ === 'tapp' ? `Ø ${n(t, 'diam')} P ${n(t, 'stigning')}` : t.typ === 'stick' ? `b ${n(t, 'bredd')}` : t.typ === 'inv' ? `min hål ${n(t, 'minhal')}` : '';
-      return `<tr data-i="${i}" class="${i === S.tlSel ? 'sel' : ''}"><td class="ty">${TYPICON[t.typ] || ''}</td><td><input class="name" data-f="name" value="${esc(t.name)}"></td><td>1</td>
-        <td>${n(t, 'lx')}</td><td>${n(t, 'lz')}</td><td>${t.typ === 'borr' || t.typ === 'tapp' ? '' : n(t, 'r')}</td><td>${typSel(t)}</td><td>${extra}</td></tr>`;
+      const svarv = t.typ === 'ytter' || t.typ === 'inv';
+      const rad = t.typ === 'borr' || t.typ === 'tapp' ? n(t, 'diam') : n(t, 'r');
+      const pil = svarv || t.typ === 'stick' ? '←' : '';
+      const vink = svarv ? n(t, 'vinkel', 1) : t.typ === 'stick' ? n(t, 'bredd') : t.typ === 'borr' ? n(t, 'spets', 1) : t.typ === 'tapp' ? n(t, 'stigning') : '';
+      const platt = svarv ? n(t, 'platt', 0) : '';
+      const pl = svarv || t.typ === 'stick' ? n(t, 'plattl', 1) : '';
+      return `<tr data-i="${i}" class="${i === S.tlSel ? 'sel' : ''}"><td class="ty" title="${esc(TYP[t.typ] || '')}">${TOOLSVG(t)}</td><td><input class="name" data-f="name" value="${esc(t.name)}"></td><td class="c">1</td>
+        <td>${n(t, 'lx')}</td><td>${n(t, 'lz')}</td><td>${rad}</td><td class="c">${pil}</td><td>${vink}</td><td class="pv">${platt}</td><td>${pl}</td><td class="c x">${t.typ === 'ganga' || t.typ === 'tapp' ? '' : 'X'}</td></tr>`;
     }).join('');
-    $('#sMain').innerHTML = `<div class="tlist"><table><tr><th>Typ</th><th>Verktygsnamn</th><th>DP</th><th>Längd X</th><th>Längd Z</th><th>Radie</th><th>Sort</th><th></th></tr>${rows}</table></div>`;
+    $('#sMain').innerHTML = `<div class="tlist tl2"><table>
+      <tr><th rowspan="2">Typ</th><th rowspan="2">Verktygsnamn</th><th rowspan="2">DP</th><th colspan="3">1:a skär</th><th rowspan="2"></th><th colspan="2" class="c">${TOOLSVG({ typ: 'platta' })}</th><th rowspan="2">Platt<br>längd</th><th rowspan="2" class="c">1</th></tr>
+      <tr><th>Längd X</th><th>Längd Z</th><th>Radie</th><th></th><th></th></tr>${rows}</table></div>`;
+    $('#sSubL').textContent = 'Verktygslista';
     $('#sMain').querySelectorAll('tr[data-i]').forEach((tr) => {
       const i = +tr.dataset.i;
-      tr.addEventListener('click', () => { if (S.tlSel !== i) { S.tlSel = i; tr.parentElement.querySelectorAll('tr').forEach((x) => x.classList.toggle('sel', x === tr)); } });
+      tr.addEventListener('click', (e) => {
+        if (S.tlSel !== i) { S.tlSel = i; tr.parentElement.querySelectorAll('tr').forEach((x) => x.classList.toggle('sel', x === tr)); }
+        if (e.target.closest('td.ty')) {
+          const L = Object.keys(TYP); const t = DB.tools[i]; t.typ = L[(L.indexOf(t.typ) + 1) % L.length];
+          if ((t.typ === 'borr' || t.typ === 'tapp') && !t.diam) t.diam = 10;
+          if (t.typ === 'stick' && !t.bredd) t.bredd = 3;
+          save(); setMsg(`${t.name}: typ ${TYP[t.typ]}. Tryck på typikonen igen för att byta.`); renderTools();
+        }
+      });
+      tr.querySelectorAll('input').forEach((el) => el.addEventListener('focus', () => {
+        const lab = { name: 'Verktygsnamn', lx: 'Längd X', lz: 'Längd Z', r: 'Radie', diam: 'Diameter', vinkel: 'Hållarvinkel', bredd: 'Skärbredd', spets: 'Spetsvinkel', stigning: 'Stigning', platt: 'Plattvinkel', plattl: 'Plattlängd' }[el.dataset.f] || '';
+        $('#sSubR').textContent = lab;
+      }));
       tr.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('change', () => {
         const t = DB.tools[i]; const f = el.dataset.f;
         if (f === 'name') {
           const nn = el.value.trim(); if (!nn) return;
-          // byt namn även i programmen
           Object.values(DB.programs).forEach((p) => p.blocks.forEach((b) => { if (b.T === t.name) b.T = nn; }));
           if (DB.mach.tool === t.name) DB.mach.tool = nn;
           t.name = nn;
-        } else if (f === 'typ') { t.typ = el.value; save(); renderTools(); return; }
-        else { const v = parseNum(el.value); if (v != null) t[f] = v; }
+        } else { const v = parseNum(el.value); if (v != null) t[f] = v; }
         save();
       }));
     });
-    $('#sInfo').textContent = 'Verktygslistan. Ändra direkt i fälten. Längd X/Z används inte av simuleringen, men radie, bredd och diameter gör det.';
+    $('#sInfo').textContent = S.msg || 'Verktygslista. Ändra direkt i fälten. Tryck på typikonen för att byta verktygstyp.';
+    S.msg = '';
+  }
+  function TOOLSVG(t) {
+    const w = (inner) => `<svg width="20" height="18" viewBox="0 0 20 18">${inner}</svg>`;
+    switch (t.typ) {
+      case 'ytter': return w('<rect x="1" y="1" width="18" height="16" fill="#fff" stroke="#556"/><path d="M4 14l4-9 7 0-3 9z" fill="#2b2b2b"/>');
+      case 'inv': return w('<rect x="1" y="1" width="18" height="16" fill="#fff" stroke="#556"/><path d="M3 4h10l3 4-4 6-2-6H3z" fill="#2b2b2b"/>');
+      case 'stick': return w('<rect x="1" y="1" width="18" height="16" fill="#fff" stroke="#556"/><path d="M7 2h6v14H7z" fill="#2b2b2b"/>');
+      case 'borr': return w('<rect x="1" y="1" width="18" height="16" fill="#fff" stroke="#556"/><path d="M2 6h11l5 3-5 3H2z" fill="none" stroke="#2b2b2b" stroke-width="1.4"/>');
+      case 'ganga': return w('<rect x="1" y="1" width="18" height="16" fill="#fff" stroke="#556"/><path d="M6 3h8l-4 12z" fill="#2b2b2b"/>');
+      case 'tapp': return w('<rect x="1" y="1" width="18" height="16" fill="#fff" stroke="#556"/><path d="M2 9h14M4 6l2 6 2-6 2 6 2-6 2 6" fill="none" stroke="#2b2b2b"/>');
+      case 'platta': return `<svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 1l9 7-4 13H6L2 8z" fill="#eef" stroke="#556"/><circle cx="11" cy="11" r="3" fill="none" stroke="#556"/></svg>`;
+      default: return '';
+    }
   }
   function toolsKeys() {
     const b = [
-      { t: 'Verkt.\nlista', on: S.tview === 'list', a: () => { S.tview = 'list'; render(); } },
+      { t: 'Verkt.\nlista', on: S.tview === 'list', a: () => { S.tview = 'list'; S.tSub = null; render(); } },
       { t: 'Verkt.\nförsl.', a: notYet('Verktygsförslitning') }, null,
       { t: 'Mag-\nsin', a: notYet('Magasin') },
-      { t: '0-pkt\nförfl.', on: S.tview === 'offsets', a: () => { S.tview = 'offsets'; render(); } },
+      { t: '0-pkt\nförfl.', on: S.tview === 'offsets', a: () => { S.tview = 'offsets'; S.tSub = null; render(); } },
       { t: 'R-para\nmeter', a: notYet('R-parametrar') }];
+    if (S.tview === 'list' && S.tSub === 'nytt') {
+      const mk = (typ, extra) => () => {
+        DB.tools.push(Object.assign({ name: 'NYTT_' + typ.toUpperCase() + '_' + (DB.tools.length + 1), typ, lx: 0, lz: 0 }, extra));
+        S.tlSel = DB.tools.length - 1; S.tSub = null; save(); setMsg('Nytt verktyg tillagt längst ner. Skriv in namn och mått.'); render();
+      };
+      return [b, [
+        { t: 'Svarvstål\nutv.', a: mk('ytter', { r: 0.8, vinkel: 93, platt: 55, plattl: 11 }) },
+        { t: 'Slätstål\ninv.', a: mk('inv', { r: 0.4, vinkel: 93, platt: 55, plattl: 11, minhal: 16 }) },
+        { t: 'Stickstål', a: mk('stick', { r: 0.2, bredd: 3, plattl: 26 }) },
+        { t: 'Borr', a: mk('borr', { diam: 10, spets: 118 }) },
+        { t: 'Gängstål', a: mk('ganga', { r: 0, sida: 'utv' }) },
+        { t: 'Gängtapp', a: mk('tapp', { diam: 10, stigning: 1.5 }) },
+        { t: 'Avbrott', a: () => { S.tSub = null; render(); } }]];
+    }
     const r = S.tview === 'list' ? [
-      { t: 'Nytt\nverktyg', a: () => { DB.tools.push({ name: 'NYTT_VERKTYG_' + (DB.tools.length + 1), typ: 'ytter', lx: 0, lz: 0, r: 0.4 }); S.tlSel = DB.tools.length - 1; save(); render(); } },
-      null, null,
+      { t: 'Nytt\nverktyg', sub: true, a: () => { S.tSub = 'nytt'; render(); } },
+      { t: 'Mät\nverktyg', a: notYet('Mät verktyg') }, null,
       { t: 'Radera', cls: 'red', a: () => {
         const t = DB.tools[S.tlSel]; if (!t) return;
-        const used = Object.entries(DB.programs).filter(([, p]) => p.blocks.some((b) => b.T === t.name)).map(([n]) => n);
-        if (used.length && !S.confirmDel) { S.confirmDel = true; setMsg(`${t.name} används i ${used.join(', ')}. Tryck Radera igen för att ta bort ändå.`); return; }
+        const used = Object.entries(DB.programs).filter(([, p]) => p.blocks.some((bb) => bb.T === t.name)).map(([nn]) => nn);
+        if (used.length && !S.confirmDel) { S.confirmDel = true; setMsg(`${t.name} används i ${used.join(', ')}. Tryck Radera igen för att ta bort ändå.`); render(); return; }
         S.confirmDel = false; DB.tools.splice(S.tlSel, 1); S.tlSel = Math.max(0, S.tlSel - 1); save(); render();
       } },
       null,
-      { t: 'Sortera', a: () => { DB.tools.sort((a, b) => a.name.localeCompare(b.name, 'sv')); save(); render(); } }] : [];
+      { t: 'Skärstål', a: notYet('Skärstål (flera skär per verktyg)') },
+      { t: 'Sortera', a: () => { DB.tools.sort((x, y) => x.name.localeCompare(y.name, 'sv')); save(); render(); } }] : [];
     return [b, r];
   }
 
@@ -731,12 +818,12 @@
     const d = S.dialog; S.dialog = null; d.ok(v); save(); render();
   }
   function pmKeys() {
-    if (S.dialog) return [[], [null, null, null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.dialog = null; render(); } }, { t: 'OK', a: dialogOk }]];
+    if (S.dialog) return [[], [null, null, null, null, null, null, { t: 'Avbrott', a: () => { S.dialog = null; render(); } }, { t: 'OK', a: dialogOk }]];
     if (S.pmSub === 'nytt') return [[], [
       { t: 'ShopTurn\nprogram', a: () => { S.pmSub = null; S.dialog = { title: 'Nytt ShopTurn-program', text: 'Ange namn på det nya programmet:', value: '', ok: (n) => { DB.programs[n] = { header: D.header(), blocks: [], datum: new Date().toISOString().slice(0, 10) }; DB.current = n; S.sel = 0; S.area = 'program'; S.view = 'list'; openForm(); setMsg('Fyll i programhuvudet: ämne, mått och återdrag. Tryck sedan Anta.'); } }; render(); } },
       { t: 'G-kod\nprogram', a: notYet('G-kodprogram (DIN/ISO)') },
       null, null, null, null,
-      { t: 'Avbrott', cls: 'red', a: () => { S.pmSub = null; render(); } }]];
+      { t: 'Avbrott', a: () => { S.pmSub = null; render(); } }]];
     return [[], [
       { t: 'Nytt', a: () => { S.pmSub = 'nytt'; S.confirmDel = false; render(); } },
       { t: 'Öppna', a: pmOpen },
@@ -843,14 +930,14 @@
     }
 
     if (S.area === 'program') {
-      if (S.view === 'list') { renderList(); keys(PROG_BOTTOM(), menuRight()); }
+      if (S.view === 'list') { renderList(); keys(PROG_BOTTOM(), menuRight(), { subRight: S.menu && S.menu !== 'bearbeta' }); }
       else if (S.view === 'form') {
         renderForm();
         keys(PROG_BOTTOM(), [null, S.form.isHeader ? null : { t: 'Verktyg', a: openToolPick }, null, null, null, null,
-          { t: 'Avbrott', cls: 'red', a: formCancel }, { t: '✓\nAnta', a: formAccept }]);
+          { t: 'Avbrott', a: formCancel }, { t: 'Anta', a: formAccept }]);
       } else if (S.view === 'toolpick') {
         renderToolPick();
-        keys(PROG_BOTTOM(), [null, null, null, null, null, null, { t: 'Avbrott', cls: 'red', a: () => { S.view = 'form'; render(); } }, { t: 'Till\nprogram', a: pickTool }]);
+        keys(PROG_BOTTOM(), [null, null, null, null, null, null, { t: 'Avbrott', a: () => { S.view = 'form'; render(); } }, { t: 'Till\nprogram', a: pickTool }]);
       } else if (S.view === 'sim') {
         if (!$('#simCv')) renderSim();
         keys(PROG_BOTTOM(), simRight());

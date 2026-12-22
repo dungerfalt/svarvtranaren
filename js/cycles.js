@@ -21,8 +21,8 @@
   const SV_FIELDS = (med2) => [
     ...T_F_V,
     tog('bearb', 'Bearbetning', [['grov', '▽'], ['fin', '▽▽▽'], ['kompl', '▽+▽▽▽']],
-      '▽ = grovbearbetning, ▽▽▽ = finbearbetning, ▽+▽▽▽ = komplett (grov och fin i samma steg). Fler trianglar = finare yta.'),
-    tog('sida', 'Läge', [['utv', 'utvändig'], ['inv', 'invändig']], 'Utvändig: svarvar på ytterdiametern. Invändig: svarvar i ett hål (kräver att hålet finns).'),
+      'Tryck i fältet för att växla. ▽ = grovbearbetning, ▽▽▽ = finbearbetning, ▽+▽▽▽ = komplett (grov och fin i samma steg). Fler trianglar = finare yta.'),
+    tog('sida', 'Läge', [['utv', 'utvändig'], ['inv', 'invändig']], 'Tryck i fältet för att växla. Utvändig: svarvar på ytterdiametern. Invändig: svarvar i ett hål (kräver att hålet finns).'),
     tog('lage', '', [['längs', 'längs'], ['plan', 'plan']], 'Längs: verktyget går i Z (längs detaljen). Plan: verktyget går i X (planar en yta).'),
     num('X0', 'X0', 'ABS', 'Startdiameter. Utvändigt: diametern där svarvningen börjar (ämnet). Invändigt: hålets diameter innan. Vid plan: diametern där planingen börjar (utanför ämnet).'),
     num('Z0', 'Z0', 'ABS', 'Start i Z. Oftast planytan, 0. Vid plan: ämnets framkant (övermått).'),

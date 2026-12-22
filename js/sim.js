@@ -48,13 +48,13 @@
       const c = this.bc;
       const rIn = H.amne === 'ror' ? H.XI / 2 : 0;
       const z1 = H.ZA - H.ZI, z2 = H.ZA;
-      c.fillStyle = '#a3adbb';
+      c.fillStyle = '#9b9bb8';
       c.fillRect(this.bx(z1), this.by(H.XA / 2), (z2 - z1) * this.k, (H.XA / 2 - rIn) * this.k);
       c.save();
       c.beginPath();
       c.rect(this.bx(z1), this.by(H.XA / 2), (z2 - z1) * this.k, (H.XA / 2 - rIn) * this.k);
       c.clip();
-      c.strokeStyle = '#7d899c';
+      c.strokeStyle = '#6c6c90';
       c.lineWidth = 1;
       for (let i = -Hh; i < W; i += 7) { c.beginPath(); c.moveTo(i, Hh); c.lineTo(i + Hh, 0); c.stroke(); }
       c.restore();
@@ -324,10 +324,10 @@
     draw() {
       const c = this.ctx, W = this.cv.width, Hc = this.cv.height, H = this.H;
       this.fit();
-      c.fillStyle = '#eef3f8';
+      c.fillStyle = '#dfe5ee';
       c.fillRect(0, 0, W, Hc);
       // rutnät
-      c.strokeStyle = '#dde5ee'; c.lineWidth = 1;
+      c.strokeStyle = '#d0d8e3'; c.lineWidth = 1;
       for (let x = 0; x < W; x += 12) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, Hc); c.stroke(); }
 
       if (this.view === 'front') { this.drawFront(); return; }
@@ -335,7 +335,7 @@
       const half = this.view === 'half';
       // chuck
       const jawIn = H.XA / 2, jawOut = H.XA / 2 + 18;
-      c.fillStyle = '#2c3aa8';
+      c.fillStyle = '#1f2c86';
       const jaw = (sgn) => {
         const y1 = this.sy(sgn * jawIn), y2 = this.sy(sgn * jawOut);
         c.fillRect(this.sx(H.ZB - 25), Math.min(y1, y2), 25 * this.sc, Math.abs(y2 - y1));
@@ -468,15 +468,15 @@
       }
       const sc = Math.min(W, Hc) / (H.XA + 30) * this.zoom;
       const cx = W / 2, cy = Hc / 2;
-      c.fillStyle = '#2c3aa8';
+      c.fillStyle = '#1f2c86';
       for (let a = 0; a < 3; a++) {
         c.save(); c.translate(cx, cy); c.rotate(a * 2 * Math.PI / 3 - Math.PI / 2);
         c.fillRect(-6 * sc, -(H.XA / 2 + 16) * sc, 12 * sc, 16 * sc);
         c.restore();
       }
-      c.fillStyle = '#a3adbb';
+      c.fillStyle = '#9b9bb8';
       c.beginPath(); c.arc(cx, cy, rOut * sc, 0, Math.PI * 2); c.fill();
-      if (rIn > 0.05) { c.fillStyle = '#eef3f8'; c.beginPath(); c.arc(cx, cy, rIn * sc, 0, Math.PI * 2); c.fill(); }
+      if (rIn > 0.05) { c.fillStyle = '#dfe5ee'; c.beginPath(); c.arc(cx, cy, rIn * sc, 0, Math.PI * 2); c.fill(); }
       c.strokeStyle = '#555'; c.setLineDash([10, 3, 2, 3]);
       c.beginPath(); c.moveTo(cx - (H.XA / 2 + 20) * sc, cy); c.lineTo(cx + (H.XA / 2 + 20) * sc, cy); c.stroke();
       c.beginPath(); c.moveTo(cx, cy - (H.XA / 2 + 20) * sc); c.lineTo(cx, cy + (H.XA / 2 + 20) * sc); c.stroke();
