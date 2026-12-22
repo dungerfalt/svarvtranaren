@@ -78,6 +78,19 @@ try {
   console.log('ny kontur', await ev(`__ST.DB.programs.OVNING_2_KONTUR.blocks.map(b=>b.cyc+(b.namn?':'+b.namn+':'+b.el.length:'')).join(' ')`));
   await ev(`__ST.S.sel=7; __ST.render(); __ST.press('b',0); __ST.press('r',0); __ST.press('r',7); __ST.press('b',0); __ST.press('r',1); document.querySelector('input[data-k="X"]').value='52'; document.querySelector('input[data-k="X"]').dispatchEvent(new Event('input')); __ST.press('r',7); __ST.press('b',0); __ST.press('r',3); 1`); await sleep(300); await shot('23-cirkel-radie');
   console.log('cirkel', await ev(`__ST.DB.programs.OVNING_2_KONTUR.blocks.map(b=>b.cyc).join(' ')`));
+  // blå markering + förklaring
+  await ev(`__ST.DB.current='ECCENTRIC_R200_D35'; __ST.goArea('program'); 1`); await sleep(300);
+  await ev(`document.querySelector('.sk[data-side="b"][data-i="2"]').click(); 1`); await sleep(200);
+  console.log('markerad', await ev(`(document.querySelector('.sk.mk')||{}).textContent + ' | ' + document.querySelector('#sInfo').textContent`));
+  await shot('24-markerad-svarva');
+  await ev(`document.querySelector('.sk[data-side="b"][data-i="2"]').click(); 1`); await sleep(200);
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})); 1`);
+  await ev(`document.querySelector('#curs [data-c="D"]').click(); 1`); await sleep(200);
+  console.log('pil', await ev(`(document.querySelector('.sk.mk')||{}).textContent + ' | ' + document.querySelector('#sInfo').textContent`));
+  await shot('25-pil-svarvning2');
+  await ev(`document.querySelector('#curs [data-c="OK"]').click(); 1`); await sleep(300);
+  console.log('ok ->', await ev(`__ST.S.view + ' ' + (__ST.S.form && __ST.S.form.block.cyc)`));
+  await ev(`__ST.press('r',6); 1`);
   // mobil, liggande
   await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   await ev(`dispatchEvent(new Event('resize')); __ST.goArea('program'); 1`); await sleep(400); await shot('16-mobil-liggande');

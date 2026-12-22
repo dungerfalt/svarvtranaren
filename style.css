@@ -349,3 +349,25 @@ body.mob .ski, body.mobl .ski { transform: scale(.85); }
 .tl2 tr.sel td { background: #f8c9a2; }
 body.mob .tl2 input.num, body.mobl .tl2 input.num { width: 52px; }
 body.mob .tl2 input.name, body.mobl .tl2 input.name { width: 118px; }
+
+/* blå markering av en knapp + förklaring */
+.sk.mk { outline: 3px solid #1565ff; outline-offset: -3px; background: linear-gradient(#cfe0ff, #9dbdf5); }
+.sk.mk.on { background: linear-gradient(#4fb1d8, #318fbb); }
+#sInfo.mkinfo { background: #1f5fd6; color: #fff; font-weight: bold; }
+#sInfo.mkinfo::after { display: none; }
+#curs { position: absolute; right: 14px; bottom: 10px; width: 92px; height: 78px; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px; }
+#curs button { border: 1px solid #555; border-radius: 3px; background: linear-gradient(#f4f4f4, #c8c8c8); box-shadow: 0 2px 0 #666;
+  font: bold 12px Arial, sans-serif; padding: 0; }
+#curs button:active { transform: translateY(1px); box-shadow: none; }
+#curs .cu { grid-column: 2; grid-row: 1; } #curs .cl { grid-column: 1; grid-row: 2; } #curs .co { grid-column: 2; grid-row: 2; background: linear-gradient(#cfe0ff, #8fb2f0); }
+#curs .cr { grid-column: 3; grid-row: 2; } #curs .cd { grid-column: 2; grid-row: 3; }
+body.mob #curs { order: 4; position: static; width: 300px; height: 150px; margin: 14px auto 0; }
+body.mob #curs button { font-size: 20px; }
+body.mob #jog { order: 5; }
+body.mobl #curs { grid-column: 2; grid-row: 1; position: static; align-self: center; justify-self: center; width: 170px; height: 120px; margin-top: 60px; }
+body.mobl #curs button { font-size: 16px; }
+body.mobl #curs { align-self: end; margin: 0 0 6px; }
+body.mobl.omr-maskin #curs { display: none; }
+body.mobl:not(.omr-maskin) #jog { display: none; }
+#sInfo.mkinfo { white-space: normal; height: auto; min-height: 24px; line-height: 1.3; padding-top: 3px; padding-bottom: 3px; }

@@ -52,6 +52,155 @@
   // ------------------------------------------------------------ softkeys
   const bottomEl = $('#sBottom'), rightEl = $('#sRight');
   let BK = [], RK = [];
+
+  // ------------------------------------------------------------ förklaring av varje knapp
+  const SKH = {
+    'Rak\nCirkel': 'Meny för fria rörelser: Verktyg, Rak (rak linje), Cirkel mittp. och Cirkel radie. Valen kommer i högra kolumnen.',
+    'Borra': 'Meny för borrcykler i centrum: Borra centrum och Gänga centrum.',
+    'Svarva': 'Meny för svarvcykler: Svarvning 1/2/3, Spår, Fristick, Gänga och Avstick.',
+    'Kontur\nsvarvn': 'Meny för konturer: Ny kontur (rita profilen) och Svarvning (grova/finsvarva efter konturen).',
+    'Diver-\nse': 'Övrigt: Programhuvud (ämne, återdrag, verktygsväxlingspunkt), inställningar, upprepa och underprogram.',
+    'Simula\ntion': 'Öppnar simuleringen: programmet körs på skärmen och verktyget skär bort materialet. Inget händer på maskinen.',
+    'Bear-\nbeta': 'Redigera programmet: ändra, kopiera, klistra in, klipp ut, radera och flytta steg.',
+    'Verktyg': 'Nytt steg Verktyg: väljer verktyg och skärdata för de Rak- och Cirkel-steg som kommer efter.',
+    'Rak': 'Nytt steg Rak: rak rörelse till en punkt X/Z, med matning eller snabbgång.',
+    'Cirkel\nmittp.': 'Nytt steg Cirkel mittp.: cirkelbåge till X/Z där mittpunkten anges med I och K.',
+    'Cirkel\nradie': 'Nytt steg Cirkel radie: cirkelbåge till X/Z med radien R.',
+    'Polär': 'Polära koordinater (vinkel och längd). Finns inte i tränaren än.',
+    'Kör till/\nKör från': 'Mjuk framkörning till och från en kontur. Finns inte i tränaren än.',
+    'Borra\ncentrum': 'Nytt steg Borra centrum: borrar i mitten av detaljen till ett djup, med eller utan spånbrytning.',
+    'Gänga\ncentrum': 'Nytt steg Gänga centrum: gängtappning i mitten med fast varvtal.',
+    'Borra\nBrotsch': 'Borra eller brotscha med särskilda inställningar. Finns inte i tränaren än.',
+    'Positio-\nner': 'Borra på flera positioner (kräver C-axel). Finns inte i tränaren än.',
+    'Svarvning\n1': 'Nytt steg Svarvning 1: en enkel ansats (rektangel) längs eller plan, utan faser.',
+    'Svarvning\n2': 'Nytt steg Svarvning 2: ansats med fas/radie i hörnen (FS1, R2, FS3).',
+    'Svarvning\n3': 'Svarvning 3 med vinklade ansatser. Finns inte i tränaren än.',
+    'Spår': 'Nytt steg Spår: sticker ett spår med stickstål, flera stick bredvid varandra om spåret är bredare än stålet.',
+    'Fri-\nstick': 'Fristick (gängfrigång) enligt standard. Finns inte i tränaren än.',
+    'Gänga': 'Nytt steg Gänga: svarvar en gänga i flera skär med minskande djup.',
+    'Avstick': 'Nytt steg Avstick: sticker av detaljen från ämnet.',
+    'Ny\nkontur': 'Öppnar kontureditorn: ge konturen ett namn, en startpunkt och bygg profilen med raka linjer och cirklar.',
+    'Svarvning': 'Nytt steg Svarvning efter kontur: grovar och/eller finsvarvar en kontur som ligger före i programmet.',
+    'Kontur-\ninstick': 'Sticker efter en kontur. Finns inte i tränaren än.',
+    'Instick-\nsvarvning': 'Instickssvarvning efter kontur. Finns inte i tränaren än.',
+    'Program-\nhuvud': 'Öppnar programhuvudet: ämnets mått, nollpunkt, återdrag, verktygsväxlingspunkt och maxvarvtal.',
+    'Inställ-\nningar': 'Inställningar mitt i programmet. Finns inte i tränaren än.',
+    'Upprepa': 'Upprepa steg i programmet. Finns inte i tränaren än.',
+    'Under-\nprogram': 'Anropa ett underprogram. Finns inte i tränaren än.',
+    'Ändra': 'Öppnar det markerade steget så att du kan ändra värdena.',
+    'Kopiera': 'Kopierar det markerade steget. Klistra in lägger kopian efter den rad som är markerad då.',
+    'Klistra\nin': 'Klistrar in det kopierade steget efter den markerade raden.',
+    'Klipp\nut': 'Tar bort det markerade steget och sparar det så att det kan klistras in någon annanstans.',
+    'Radera': 'Raderar det markerade.',
+    'Flytta\nupp': 'Flyttar det markerade steget en rad upp.',
+    'Flytta\nner': 'Flyttar det markerade steget en rad ner.',
+    'Anta': 'Sparar värdena i formuläret och går tillbaka till programmet.',
+    'Avbrott': 'Avbryter utan att spara ändringarna.',
+    'Till\nprogram': 'Tar det markerade verktyget till steget.',
+    'Start': 'Startar simuleringen (eller fortsätter efter stopp).',
+    'Stopp': 'Pausar simuleringen.',
+    'Återställ': 'Börjar om simuleringen från början med ett nytt ämne.',
+    'Sidovy': 'Visar detaljen från sidan, i snitt, båda halvorna.',
+    'Halv-\nsnitt': 'Visar bara övre halvan, större.',
+    'Frontvy': 'Visar detaljen framifrån vid verktygets Z-läge: diameter och hål.',
+    'Detal-\njer': 'Zoom, hastighet och enkelblock för simuleringen.',
+    'Slut': 'Stänger simuleringen och går tillbaka till programmet.',
+    'Zoom\n+': 'Zoomar in. Dra i bilden för att flytta den.',
+    'Zoom\n−': 'Zoomar ut.',
+    'Auto-\nzoom': 'Visar hela detaljen igen.',
+    'Snabbare': 'Dubblar simuleringens hastighet.',
+    'Lång-\nsammare': 'Halverar simuleringens hastighet.',
+    'Enkel-\nblock': 'Stannar efter varje steg i programmet. Tryck Start för nästa, som enkelblock på maskinen.',
+    'Tillbaka': 'Tillbaka till förra menyn.',
+    'T,S,M': 'Byt verktyg (T), ställ varvtal (S) och starta/stoppa spindeln (M3/M4/M5).',
+    '0-pkt\noperat': 'Sätt nollpunkten i Z: kör fram skäret mot planytan och tryck Sätt 0-pkt.ff.',
+    'Mät\nverkt.': 'Mät in ett verktyg mot detaljen. Finns inte i tränaren än.',
+    'Posi-\ntion': 'Kör till en position. Finns inte i tränaren än.',
+    'Skrubb': 'Skrubbning (enkel planing/längssvarvning manuellt). Finns inte i tränaren än.',
+    'Nollpkt.\nförflyttn.': 'Visar tabellen med nollpunktsförflyttningar G54–G57.',
+    'Sätt\n0-pkt.ff': 'Sätter nollpunkten: där skäret står nu blir Z0. Gör det när skäret nuddar planytan.',
+    'Cykel\nstart': 'Utför T,S,M: byter verktyg och startar/stoppar spindeln.',
+    'Verkt.\nlista': 'Visar verktygslistan med längder, radier och vinklar.',
+    'Verkt.\nförsl.': 'Verktygsförslitning (slitagekorrigering). Finns inte i tränaren än.',
+    'Mag-\nsin': 'Revolverns platser. Finns inte i tränaren än.',
+    '0-pkt\nförfl.': 'Visar och ändrar nollpunktsförflyttningarna G54–G57.',
+    'R-para\nmeter': 'R-parametrar (variabler). Finns inte i tränaren än.',
+    'Nytt\nverktyg': 'Lägger till ett nytt verktyg. Välj typ i nästa meny.',
+    'Mät\nverktyg': 'Mät in verktygets längd. Finns inte i tränaren än.',
+    'Skärstål': 'Flera skär på samma verktyg. Finns inte i tränaren än.',
+    'Sortera': 'Sorterar verktygslistan i bokstavsordning.',
+    'Svarvstål\nutv.': 'Nytt utvändigt svarvstål.', 'Slätstål\ninv.': 'Nytt invändigt svarvstål (borrstång).',
+    'Stickstål': 'Nytt stickstål.', 'Borr': 'Ny borr.', 'Gängstål': 'Nytt gängstål.', 'Gängtapp': 'Ny gängtapp.',
+    'Nytt': 'Skapa ett nytt program. Välj programtyp i nästa meny.',
+    'ShopTurn\nprogram': 'Nytt ShopTurn-program (arbetssteg som på maskinen). Du får ange namnet.',
+    'G-kod\nprogram': 'Program i G-kod (DIN/ISO). Finns inte i tränaren än.',
+    'Öppna': 'Öppnar det markerade programmet.',
+    'Byt\nnamn': 'Byter namn på det markerade programmet.',
+    'Spara\nfil': 'Sparar alla program och verktyg till en fil, för att flytta dem till en annan dator eller telefon.',
+    'Läs in\nfil': 'Läser in program och verktyg från en fil som sparats med Spara fil.',
+    'OK': 'Godkänner.',
+    'Rak\nZ': 'Nytt konturelement: rak linje längs Z (X ändras inte).',
+    'Rak\nX': 'Nytt konturelement: rak linje i X (Z ändras inte), till exempel en planyta eller ansats.',
+    'Rak\nXZ': 'Nytt konturelement: sned rak linje (X och Z ändras).',
+    'Cirkel': 'Nytt konturelement: cirkelbåge med radie R och riktning G2/G3.',
+    'Radera\nelement': 'Tar bort det markerade konturelementet.',
+    'Maskin': 'Byter till maskinområdet (manuell körning och nollpunkt).',
+    'Program': 'Byter till programmet.',
+    'Verktyg\nnollp.': 'Byter till verktygslistan och nollpunkterna.',
+    'Program-\nhanterare': 'Byter till programhanteraren (alla program).',
+    'Hjälp': 'Visar hjälpen för tränaren.',
+    'Ritning': 'Visar ritningen bredvid skärmen.',
+    'Tryck\ndirekt': 'Av/på: knapparna utförs direkt vid första trycket (som på maskinen) i stället för att först markeras och förklaras.',
+  };
+  const HK_HELP = {
+    ritning: 'RITNING: visar eller döljer ritningen till programmet. Ladda upp ett foto av ritningen där.',
+    machine: 'MASKIN: manuell körning, T,S,M och nollpunktssättning.',
+    program: 'PROGRAM: programmets steg. Här bygger du programmet.',
+    tools: 'VERKTYG NOLLP.: verktygslistan och nollpunkterna G54–G57.',
+    pm: 'PROGRAM-HANTER.: alla program. Nytt, öppna, kopiera, byt namn, radera.',
+    help: 'HJÄLP: förklaring av tränaren, och valet att trycka direkt.',
+  };
+  function markSet(side, i) {
+    const k = side === 'b' ? BK[i] : RK[i];
+    if (!k || !k.t) return false;
+    S.mark = { side, i };
+    document.querySelectorAll('.sk.mk').forEach((x) => x.classList.remove('mk'));
+    const el = document.querySelector(`.sk[data-side="${side}"][data-i="${i}"]`);
+    if (el) el.classList.add('mk');
+    const info = $('#sInfo');
+    info.textContent = `${k.t.replace(/-\n/g, '').replace(/\n/g, ' ')}: ${k.h || SKH[k.t] || ''}  ➜ tryck igen eller OK`;
+    info.classList.add('mkinfo');
+    return true;
+  }
+  function markClear() { S.mark = null; document.querySelectorAll('.sk.mk').forEach((x) => x.classList.remove('mk')); $('#sInfo').classList.remove('mkinfo'); }
+  function tap(side, i) {
+    if (DB.direkt || (S.mark && S.mark.side === side && S.mark.i === i)) { markClear(); S.lastMark = { side, i }; press(side, i); return; }
+    markSet(side, i);
+  }
+  function markMove(dir) {
+    if (!S.mark && S.lastMark) {
+      const lm = S.lastMark; S.lastMark = null;
+      if ((dir === 'U' || dir === 'D') && lm.side === 'b') { for (let i = 0; i < 8; i++) if (RK[i] && RK[i].t) return markSet('r', i); }
+      if (markSet(lm.side, lm.i)) return;
+    }
+    if (!S.mark) { for (let i = 0; i < 8; i++) if (BK[i] && BK[i].t) return markSet('b', i); for (let i = 0; i < 8; i++) if (RK[i] && RK[i].t) return markSet('r', i); return; }
+    let { side, i } = S.mark;
+    for (let n = 0; n < 17; n++) {
+      if (side === 'b') {
+        if (dir === 'L') i = (i + 7) % 8; else if (dir === 'R') i = (i + 1) % 8;
+        else if (dir === 'U' || dir === 'D') { side = 'r'; i = dir === 'U' ? 7 : 0; }
+      } else {
+        if (dir === 'U') { if (i === 0) { side = 'b'; i = 7; } else i--; }
+        else if (dir === 'D') { if (i === 7) { side = 'b'; i = 7; } else i++; }
+        else if (dir === 'L' || dir === 'R') { side = 'b'; i = dir === 'L' ? 6 : 0; }
+      }
+      const k = side === 'b' ? BK[i] : RK[i];
+      if (k && k.t) return markSet(side, i);
+      if (side === 'b' && (dir === 'U' || dir === 'D')) dir = 'R';
+    }
+  }
+  function markOk() { if (S.mark) { const { side, i } = S.mark; markClear(); S.lastMark = { side, i }; press(side, i); } }
+
   // små ikoner på softkeys, som på maskinen
   const SV = (w, h, inner) => `<svg class="ski" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${inner}</svg>`;
   const SKI = {
@@ -104,16 +253,18 @@
     };
     bottomEl.innerHTML = BK.map((k, i) => mk(k, i, 'b')).join('');
     rightEl.innerHTML = RK.map((k, i) => mk(k, i, 'r')).join('');
+    if (S.mark) { const m = S.mark; S.mark = null; if (!markSet(m.side, m.i)) markClear(); }
   }
   function press(side, i) {
     const k = side === 'b' ? BK[i] : RK[i];
+    S.mark = null; $('#sInfo').classList.remove('mkinfo');
     if (k && k.a) { k.a(); }
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.sk');
-    if (b) { press(b.dataset.side, +b.dataset.i); return; }
+    if (b) { if (!b.classList.contains('empty')) tap(b.dataset.side, +b.dataset.i); return; }
     const p = e.target.closest('.pk');
-    if (p && p.dataset.side) { press(p.dataset.side, +p.dataset.i); }
+    if (p && p.dataset.side) { tap(p.dataset.side, +p.dataset.i); }
   });
 
   // fysiska knappar runt skärmen
@@ -124,11 +275,14 @@
   $('#kRecall').addEventListener('click', recall);
   $('#kMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
   $('#mRecall').addEventListener('click', recall);
+  document.querySelectorAll('#curs [data-c]').forEach((b) => b.addEventListener('click', () => { const c = b.dataset.c; if (c === 'OK') markOk(); else markMove(c); }));
   $('#mMenu').addEventListener('click', () => { S.menuSelect = !S.menuSelect; render(); });
   document.querySelectorAll('#lkeys .hk[data-area]').forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.area;
-    if (a === 'ritning') return toggleRitning();
+    markClear();
+    if (a === 'ritning') { toggleRitning(); setMsg(HK_HELP.ritning); $('#sInfo').textContent = HK_HELP.ritning; return; }
     goArea(a);
+    $('#sInfo').textContent = HK_HELP[a] || '';
   }));
 
   function goArea(a) {
@@ -245,7 +399,7 @@
         { t: 'Kopiera', a: () => { const b = selBlock(); if (b) { S.clip = clone(b); setMsg('Steget kopierat.'); } } },
         { t: 'Klistra\nin', a: paste },
         { t: 'Klipp\nut', a: () => { const b = selBlock(); if (b) { S.clip = clone(b); delSel(); setMsg('Steget urklippt.'); } } },
-        { t: 'Radera', cls: 'red', a: () => { if (selBlock()) { delSel(); setMsg('Steget raderat.'); } } },
+        { t: 'Radera', h: 'Raderar det markerade steget i programmet.', cls: 'red', a: () => { if (selBlock()) { delSel(); setMsg('Steget raderat.'); } } },
         { t: 'Flytta\nupp', a: () => move(-1) }, { t: 'Flytta\nner', a: () => move(1) }];
       default: return [];
     }
@@ -865,7 +1019,7 @@
     $('#jog').classList.toggle('off', S.area !== 'machine');
   }
   document.addEventListener('keydown', (e) => {
-    if (S.area !== 'machine' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (S.mark || S.area !== 'machine' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     const m = { ArrowLeft: 'Z-', ArrowRight: 'Z+', ArrowUp: 'X+', ArrowDown: 'X-' }[e.key];
     if (m) { e.preventDefault(); jog(m); }
   });
@@ -963,7 +1117,7 @@
     const r = S.tview === 'list' ? [
       { t: 'Nytt\nverktyg', sub: true, a: () => { S.tSub = 'nytt'; render(); } },
       { t: 'Mät\nverktyg', a: notYet('Mät verktyg') }, null,
-      { t: 'Radera', cls: 'red', a: () => {
+      { t: 'Radera', h: 'Raderar det markerade verktyget ur verktygslistan.', cls: 'red', a: () => {
         const t = DB.tools[S.tlSel]; if (!t) return;
         const used = Object.entries(DB.programs).filter(([, p]) => p.blocks.some((bb) => bb.T === t.name)).map(([nn]) => nn);
         if (used.length && !S.confirmDel) { S.confirmDel = true; setMsg(`${t.name} används i ${used.join(', ')}. Tryck Radera igen för att ta bort ändå.`); render(); return; }
@@ -1019,7 +1173,7 @@
       { t: 'Öppna', a: pmOpen },
       { t: 'Kopiera', a: () => { const n = pmName(); if (!n) return; S.dialog = { title: 'Kopiera program', value: n + '_KOPIA', ok: (nn) => { DB.programs[nn] = clone(DB.programs[n]); S.pmSel = Object.keys(DB.programs).indexOf(nn); } }; render(); } },
       { t: 'Byt\nnamn', a: () => { const n = pmName(); if (!n) return; S.dialog = { title: 'Byt namn', value: n, ok: (nn) => { const p = DB.programs[n]; delete DB.programs[n]; DB.programs[nn] = p; if (DB.current === n) DB.current = nn; S.pmSel = Object.keys(DB.programs).indexOf(nn); } }; render(); } },
-      { t: 'Radera', cls: 'red', a: () => {
+      { t: 'Radera', h: 'Raderar det markerade programmet. Du får bekräfta med ett tryck till.', cls: 'red', a: () => {
         const n = pmName(); if (!n) return;
         if (Object.keys(DB.programs).length === 1) return setMsg('Det sista programmet kan inte raderas.');
         if (!S.confirmDel) { S.confirmDel = true; setMsg(`Radera ${n}? Tryck Radera igen för att bekräfta. Det går inte att ångra.`); return renderPM(); }
@@ -1109,6 +1263,7 @@
     if (!S.alarm) { $('#sAlarm').textContent = S.area === 'program' ? 'M: Fastspännare 4: OK' : ''; $('#sAlarm').className = 'ok'; }
     $('#sSubL').textContent = S.area === 'program' ? DB.current : S.area === 'machine' ? 'Operat' : '';
     $('#sSubR').textContent = '';
+    document.body.classList.toggle('omr-maskin', S.area === 'machine');
     document.querySelectorAll('#lkeys .hk').forEach((b) => b.classList.toggle('on', b.dataset.area === S.area || (b.dataset.area === 'ritning' && !$('#ritning').hidden)));
 
     if (S.menuSelect) {
@@ -1126,7 +1281,7 @@
       else if (S.view === 'form') {
         renderForm();
         if (!S.form.isHeader && S.form.block.cyc === 'kontur') keys(PROG_BOTTOM(), contourKeys());
-        else keys(PROG_BOTTOM(), [null, S.form.isHeader || C.CYCLES[S.form.block.cyc].group === 'rak' && S.form.block.cyc !== 'verktyg' ? null : { t: 'Verktyg', a: openToolPick }, null, null, null, null,
+        else keys(PROG_BOTTOM(), [null, S.form.isHeader || C.CYCLES[S.form.block.cyc].group === 'rak' && S.form.block.cyc !== 'verktyg' ? null : { t: 'Verktyg', h: 'Öppnar verktygslistan så att du kan välja verktyg till steget.', a: openToolPick }, null, null, null, null,
           { t: 'Avbrott', a: formCancel }, { t: 'Anta', a: formAccept }]);
       } else if (S.view === 'toolpick') {
         renderToolPick();
@@ -1142,14 +1297,21 @@
     } else if (S.area === 'pm') {
       renderPM(); const [b, r] = pmKeys(); keys(b, r);
     } else if (S.area === 'help') {
-      renderHelp(); keys([], []);
+      renderHelp(); keys([], [{ t: 'Tryck\ndirekt', on: !!DB.direkt, a: () => { DB.direkt = !DB.direkt; save(); setMsg(DB.direkt ? 'Knapparna utförs nu direkt, som på maskinen.' : 'Knapparna markeras nu först och förklaras. Tryck igen eller OK för att utföra.'); render(); } }]);
     }
     updJog();
   }
 
+  function listInfoSafe() { if (S.area === 'program' && S.view === 'list') listInfo(); else $('#sInfo').textContent = ''; }
   // tangentbord i programlistan
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { if (e.key === 'Escape') { e.target.blur(); recall(); } return; }
+    if (S.mark || e.key === 'Tab') {
+      const d = { ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D', Tab: 'R' }[e.key];
+      if (d) { e.preventDefault(); e.stopImmediatePropagation(); markMove(d); return; }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); markOk(); return; }
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); markClear(); listInfoSafe(); return; }
+    }
     if (e.key === 'Escape') { recall(); return; }
     if (S.area === 'program' && S.view === 'list' && !S.menuSelect) {
       const n = prog().blocks.length + 1;
