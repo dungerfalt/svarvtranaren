@@ -103,6 +103,8 @@
     'Sidovy': 'Visar detaljen från sidan, i snitt, båda halvorna.',
     'Halv-\nsnitt': 'Visar bara övre halvan, större.',
     'Frontvy': 'Visar detaljen framifrån vid verktygets Z-läge: diameter och hål.',
+    '3D-vy': 'Visar detaljen i 3D som en svarvad kropp. Dra i bilden för att vrida den. Har detaljen hål visas den med en bortskuren bit.',
+    'Snitt\npå/av': 'Slår av eller på den bortskurna kvartsbiten i 3D-vyn, så att du ser in i hålen.',
     'Detal-\njer': 'Zoom, hastighet och enkelblock för simuleringen.',
     'Slut': 'Stänger simuleringen och går tillbaka till programmet.',
     'Zoom\n+': 'Zoomar in. Dra i bilden för att flytta den.',
@@ -237,6 +239,7 @@
     'Cirkel\nradie': SV(18, 16, '<path d="M1 15A15 15 0 0 1 17 1" fill="none" stroke="#d11" stroke-width="2.2"/><path d="M17 15L6 5" stroke="#333"/>'),
     'Ny\nkontur': SV(18, 16, '<path d="M1 15V8h6l3-4h7" fill="none" stroke="#111" stroke-width="2"/>'),
     'Svarvning': SV(18, 16, '<rect x="1" y="9" width="16" height="6" fill="#2a74d8"/><path d="M1 5h16M1 2h16" stroke="#d22" stroke-dasharray="2 2"/>'),
+    '3D-vy': SV(26, 16, '<ellipse cx="5" cy="8" rx="3" ry="6.5" fill="#57b6e0" stroke="#124"/><path d="M5 1.5h16M5 14.5h16" stroke="#124"/><ellipse cx="21" cy="8" rx="3" ry="6.5" fill="#9ed3ec" stroke="#124"/>'),
     'Frontvy': SV(18, 18, '<circle cx="9" cy="9" r="7.5" fill="#fff" stroke="#124"/>'),
   };
   function keys(bottom, right, opt) {
@@ -861,11 +864,15 @@
   }
   function setupPan(cv) {
     let drag = null;
-    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, px: sim.pan.x, py: sim.pan.y }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, px: sim.pan.x, py: sim.pan.y, yaw: sim.yaw, tilt: sim.tilt }; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const k = cv.width / cv.getBoundingClientRect().width;
-      sim.pan.x = drag.px + (e.clientX - drag.x) * k; sim.pan.y = drag.py + (e.clientY - drag.y) * k; sim.draw();
+      if (sim.view === '3d') {
+        sim.yaw = drag.yaw + (e.clientX - drag.x) * 0.01;
+        sim.tilt = Math.max(-1.4, Math.min(1.4, drag.tilt + (e.clientY - drag.y) * 0.01));
+      } else { sim.pan.x = drag.px + (e.clientX - drag.x) * k; sim.pan.y = drag.py + (e.clientY - drag.y) * k; }
+      sim.draw();
     });
     cv.addEventListener('pointerup', () => { drag = null; });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); sim.zoom *= e.deltaY < 0 ? 1.15 : 1 / 1.15; sim.draw(); }, { passive: false });
@@ -879,17 +886,17 @@
       { t: 'Snabbare', a: () => { const b = document.querySelector('.simspeed [data-sp="+"]'); if (b) b.click(); } },
       { t: 'Lång-\nsammare', a: () => { const b = document.querySelector('.simspeed [data-sp="-"]'); if (b) b.click(); } },
       { t: 'Enkel-\nblock', on: sim.single, a: () => { sim.single = !sim.single; sim.emit(); render(); } },
-      null,
+            { t: 'Snitt\npå/av', a: () => { const harHal = (sim._p3 || []).some((p) => p.ro != null && p.ri > 0.3); sim.cut3d = !(sim.cut3d == null ? harHal : sim.cut3d); sim.draw(); } },
       { t: 'Tillbaka', a: () => { S.simSub = false; render(); } },
     ];
     const st = sim.status();
     return [
       { t: st.running ? 'Stopp' : 'Start', cls: 'simk', a: () => { if (sim.done || sim.alarm) { sim.reset(); setAlarm(''); } sim.toggle(); render(); } },
       { t: 'Återställ', a: () => { sim.reset(); setAlarm(''); render(); } },
-      null,
       { t: 'Sidovy', on: sim.view === 'side', a: () => { sim.view = 'side'; sim.draw(); render(); } },
       { t: 'Halv-\nsnitt', on: sim.view === 'half', a: () => { sim.view = 'half'; sim.draw(); render(); } },
       { t: 'Frontvy', on: sim.view === 'front', a: () => { sim.view = 'front'; sim.draw(); render(); } },
+      { t: '3D-vy', on: sim.view === '3d', a: () => { sim.view = '3d'; sim.zoom = 1; sim.pan = { x: 0, y: 0 }; sim.draw(); render(); } },
       { t: 'Detal-\njer', a: () => { S.simSub = true; render(); } },
       { t: 'Slut', a: simEnd },
     ];

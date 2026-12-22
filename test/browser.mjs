@@ -83,6 +83,9 @@ try {
   await ev(`__ST.press('r',6); __ST.press('b',6); 1`); await sleep(400);
   console.log('VINKEL sim', await ev(`(()=>{const s=__ST.getSim(); s.runToEnd(); s.draw(); return JSON.stringify({done:s.done, alarm:s.alarm, warn:s.warnings.map(w=>w.msg)});})()`));
   await ev(`__ST.getSim().zoom=1; __ST.render(); 1`); await sleep(300); await shot('28-vinkel-sim');
+  await ev(`__ST.press('r',5); 1`); await sleep(500); await shot('29-3d-vinkel');
+  await ev(`__ST.press('r',7); __ST.DB.current='OVNING_1_BUSSNING'; __ST.render(); __ST.press('b',6); __ST.press('r',5); const s=__ST.getSim(); s.runToEnd(); s._p3=null; s.draw(); 1`); await sleep(500); await shot('30-3d-bussning');
+  await ev(`(()=>{const s=__ST.getSim(); s.reset(); s.view='3d'; s.step(70); s._p3=null; s.draw(); return 1})()`); await sleep(300); await shot('31-3d-mitt');
   await ev(`__ST.press('r',7); 1`);
   // blå markering + förklaring
   await ev(`__ST.DB.current='ECCENTRIC_R200_D35'; __ST.goArea('program'); 1`); await sleep(300);

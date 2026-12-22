@@ -12,6 +12,7 @@
       this.hooks = hooks || {};
       this.speed = 4;
       this.view = 'side';
+      this.yaw = -0.62; this.tilt = 0.42; this.cut3d = null; this.z3 = 1;
       this.zoom = 1;
       this.pan = { x: 0, y: 0 };
       this.single = false;
@@ -69,6 +70,7 @@
       this.blockNow = -1;
       this.partedZ = null;
       this.partImg = null;
+      this._p3 = null;
       this.fit();
       this.draw();
       this.emit();
@@ -340,6 +342,7 @@
       for (let x = 0; x < W; x += 12) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, Hc); c.stroke(); }
 
       if (this.view === 'front') { this.drawFront(); return; }
+      if (this.view === '3d') { this.draw3D(); return; }
 
       const half = this.view === 'half';
       // chuck
@@ -462,6 +465,118 @@
           for (let q = 4; q < len; q += 6) { c.beginPath(); c.moveTo(this.sx(z + dz + q), this.sy(R)); c.lineTo(this.sx(z + dz + q + 4), this.sy(-R)); c.stroke(); }
         }
       }
+    }
+
+
+    // ------------------------------------------------------------ 3D-vy
+    // Profilen (ytter- och innerradie per Z) roteras runt axeln och ritas med ljus och skugga.
+    profil(cv, z0) {
+      const W = cv.width, Hh = cv.height;
+      if (!W || !Hh) return [];
+      const data = cv.getContext('2d').getImageData(0, 0, W, Hh).data;
+      const n = Math.min(170, W);
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const px = Math.min(W - 1, Math.floor(((i + 0.5) / n) * W));
+        let top = -1, bot = -1;
+        for (let j = 0; j < Hh; j++) if (data[(j * W + px) * 4 + 3] > 100) { top = j; break; }
+        if (top >= 0) for (let j = Hh - 1; j >= top; j--) if (data[(j * W + px) * 4 + 3] > 100) { bot = j; break; }
+        const z = z0 + (px + 0.5) / this.k;
+        if (top < 0) out.push({ z, ro: null });
+        else out.push({ z, ro: this.rMax - top / this.k, ri: Math.max(0, this.rMax - (bot + 1) / this.k) });
+      }
+      return out;
+    }
+    draw3D() {
+      const c = this.ctx, W = this.cv.width, Hc = this.cv.height, H = this.H;
+      c.fillStyle = '#dfe5ee'; c.fillRect(0, 0, W, Hc);
+      const now = performance.now();
+      if (!this._p3 || this._p3dirty || (this.running && now - this._p3t > 250) || this._p3done !== this.done) {
+        this._p3 = this.profil(this.bm, this.zMin);
+        this._p3part = this.partImg ? this.profil(this.partImg.cv, this.partImg.z + 14) : null;
+        this._p3t = now; this._p3dirty = false; this._p3done = this.done;
+      }
+      const prof = this._p3;
+      const harHal = prof.some((p) => p.ro != null && p.ri > 0.3);
+      const snitt = this.cut3d == null ? harHal : this.cut3d;
+      const SEG = 40;
+      const a0 = snitt ? Math.PI / 2 : 0, a1 = snitt ? 2 * Math.PI : 2 * Math.PI; // kvartsbit bort mot betraktaren
+      const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), ct = Math.cos(this.tilt), st = Math.sin(this.tilt);
+      const proj = (z, r, ph) => {
+        const Y = r * Math.cos(ph), Z = r * Math.sin(ph);
+        const x1 = z * cy + Z * sy, z1 = -z * sy + Z * cy;
+        return { x: x1, y: Y * ct - z1 * st, d: Y * st + z1 * ct };
+      };
+      const quads = [];
+      const L = (() => { const v = [-0.35, 0.75, 0.55]; const m = Math.hypot(...v); return v.map((q) => q / m); })();
+      const shade = (P, base, dark) => {
+        // normal i vyrymden via kryssprodukt
+        const ux = P[1].x - P[0].x, uy = P[1].y - P[0].y, ud = P[1].d - P[0].d;
+        const vx = P[2].x - P[0].x, vy = P[2].y - P[0].y, vd = P[2].d - P[0].d;
+        let nx = uy * vd - ud * vy, ny = ud * vx - ux * vd, nd = ux * vy - uy * vx;
+        const m = Math.hypot(nx, ny, nd) || 1; nx /= m; ny /= m; nd /= m;
+        if (nd < 0) { nx = -nx; ny = -ny; nd = -nd; }
+        const lam = Math.max(0, nx * L[0] + ny * L[1] + nd * L[2]);
+        const k = (dark ? 0.25 : 0.38) + (dark ? 0.45 : 0.62) * lam;
+        return `rgb(${Math.round(base[0] * k)},${Math.round(base[1] * k)},${Math.round(base[2] * k)})`;
+      };
+      const STAL = [205, 208, 228], INRE = [190, 185, 200], SNITT = [235, 200, 150], CHUCK = [60, 80, 200];
+      const ring = (za, ra, zb, rb, base, dark) => {
+        if (!(ra > 0.01) && !(rb > 0.01)) return;
+        for (let s2 = 0; s2 < SEG; s2++) {
+          const p1 = a0 + ((a1 - a0) * s2) / SEG, p2 = a0 + ((a1 - a0) * (s2 + 1)) / SEG;
+          const P = [proj(za, ra, p1), proj(zb, rb, p1), proj(zb, rb, p2), proj(za, ra, p2)];
+          quads.push({ P, d: (P[0].d + P[1].d + P[2].d + P[3].d) / 4, f: shade(P, base, dark) });
+        }
+      };
+      const skiva = (z, r1, r2, base) => { // plan ringyta vid z mellan r1 och r2
+        if (Math.abs(r2 - r1) < 0.01) return;
+        for (let s2 = 0; s2 < SEG; s2++) {
+          const p1 = a0 + ((a1 - a0) * s2) / SEG, p2 = a0 + ((a1 - a0) * (s2 + 1)) / SEG;
+          const P = [proj(z, r1, p1), proj(z, r2, p1), proj(z, r2, p2), proj(z, r1, p2)];
+          quads.push({ P, d: (P[0].d + P[1].d + P[2].d + P[3].d) / 4, f: shade(P, base, false) });
+        }
+      };
+      const kropp = (pr) => {
+        for (let i = 0; i < pr.length; i++) {
+          const a = pr[i], b = pr[i + 1];
+          if (a.ro == null) continue;
+          const prev = pr[i - 1];
+          if (!prev || prev.ro == null) skiva(a.z, a.ri, a.ro, STAL);
+          if (!b || b.ro == null) { skiva(a.z, a.ri, a.ro, STAL); continue; }
+          ring(a.z, a.ro, b.z, b.ro, STAL, false);
+          if (a.ri > 0.05 || b.ri > 0.05) ring(a.z, a.ri, b.z, b.ri, INRE, true);
+          if (snitt) for (const ph of [a0, a1]) {
+            const P = [proj(a.z, a.ri, ph), proj(a.z, a.ro, ph), proj(b.z, b.ro, ph), proj(b.z, b.ri, ph)];
+            quads.push({ P, d: (P[0].d + P[1].d + P[2].d + P[3].d) / 4, f: shade(P, SNITT, false) });
+          }
+        }
+      };
+      kropp(prof);
+      if (this._p3part) kropp(this._p3part);
+      // chuck
+      const rj = H.XA / 2 + 16;
+      ring(H.ZB - 30, rj, H.ZB, rj, CHUCK, false); skiva(H.ZB, H.XA / 2, rj, CHUCK);
+      quads.sort((q1, q2) => q1.d - q2.d);
+      // anpassa skalan
+      let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+      quads.forEach((q) => q.P.forEach((p) => { if (p.x < xmin) xmin = p.x; if (p.x > xmax) xmax = p.x; if (p.y < ymin) ymin = p.y; if (p.y > ymax) ymax = p.y; }));
+      if (!isFinite(xmin)) return;
+      const sc = Math.min(W / (xmax - xmin), Hc / (ymax - ymin)) * 0.9 * this.zoom;
+      const ox = W / 2 - ((xmin + xmax) / 2) * sc + this.pan.x, oy = Hc / 2 + ((ymin + ymax) / 2) * sc + this.pan.y;
+      c.lineJoin = 'round';
+      for (const q of quads) {
+        c.beginPath();
+        q.P.forEach((p, i) => (i ? c.lineTo(ox + p.x * sc, oy - p.y * sc) : c.moveTo(ox + p.x * sc, oy - p.y * sc)));
+        c.closePath(); c.fillStyle = q.f; c.fill(); c.strokeStyle = q.f; c.lineWidth = 0.6; c.stroke();
+      }
+      // verktygets spets
+      const tp = proj(this.pos.z, this.pos.x / 2, 0);
+      c.fillStyle = '#f2c230'; c.strokeStyle = '#222';
+      c.beginPath(); c.arc(ox + tp.x * sc, oy - tp.y * sc, 5, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#123'; c.font = '12px Arial';
+      c.fillText(`3D-vy${snitt ? ' med snitt' : ''}  ·  dra för att vrida`, 8, 16);
+      if (this.alarm) { c.fillStyle = 'rgba(220,30,30,.12)'; c.fillRect(0, 0, W, Hc); }
     }
 
     drawFront() {
