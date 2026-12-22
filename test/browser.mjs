@@ -8,7 +8,7 @@ const out = resolve(process.argv[2] || 'test/out');
 mkdirSync(out, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = 9337;
-const url = 'file:///' + resolve('index.html').replace(/\\/g, '/');
+const url = process.env.URL || 'file:///' + resolve('index.html').replace(/\\/g, '/');
 const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${out}/profil`, '--window-size=1400,1100', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
